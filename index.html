@@ -31,6 +31,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .bars{display:flex;justify-content:space-between;align-items:flex-end;height:150px;margin-top:10px}.bc{display:flex;flex-direction:column;align-items:center;flex:1}
 .bar{width:60%;max-width:26px;border-radius:7px 7px 3px 3px;background:var(--C)}.bv,.bd{font-size:10px;color:var(--B)}.bv{margin-bottom:4px}.bd{margin-top:6px;font-size:11px}
 .sh{display:flex;justify-content:space-between;align-items:center;margin:20px 2px 6px}.sh b{font-size:17px}
+.mk{display:grid;grid-template-columns:72px 1fr 1fr 1.2fr;gap:6px;align-items:end;padding:9px 0;border-top:1px solid rgba(204,186,170,.18)}.mk:first-child{border-top:0}.mk b{font-size:15px;align-self:center}.mk span{font-size:15px;font-weight:700}.mk small{display:block;font-size:11px;font-weight:400;color:#CCBAAA}.mk .mks{color:#F2C6CC}.mk em{font-style:normal;font-size:11px;font-weight:400;color:#CCBAAA;margin-left:4px}
 .pm{display:flex;gap:2px;background:rgba(249,245,233,.1);border-radius:10px;padding:2px}.pm button{font-size:11px;padding:4px 9px;border-radius:8px;color:#CCBAAA}.pm .on{background:#F9F5E9;color:#353535;font-weight:700}
 .seg{display:flex;gap:4px;background:#efe8da;border-radius:12px;padding:3px}.seg button{font-size:12px;padding:6px 10px;border-radius:9px;opacity:.6}.seg .on{background:#fff;font-weight:700;opacity:1}
 .ord{display:flex;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid #f0ebe0}.ord:last-child{border:0}
@@ -374,9 +375,20 @@ function vHome(){
   return `${topBar()}${hello}${warn}
   <div class="card" data-t="today"><div class="lb">Прибыль сегодня</div><div class="big">${sgn(today.profit)} ₴</div><div class="lb">Оборот ${fmt(today.turnover)} ₴ · ${fmt(today.orders)} ордеров</div></div>${budget}
   <div class="row" data-t="week"><div class="card"><div class="lb">Неделя</div><div class="md">${sgn(week.profit)} ₴</div></div><div class="card"><div class="lb">Спред</div><div class="md">${sprU(week)}</div></div></div>
+  ${mkCard()}
   <button class="pbtn" data-t="check" onclick="openCheck()">🧾 Проверить чек</button>
   ${chart}`;
 }
+// ---------- Курсы сейчас: P2P USDT/UAH на Binance и Bybit (1.12) ----------
+const MK = {d:null, at:0, pend:false};
+function loadMk(){ if(!API||MK.pend||Date.now()-MK.at<60000) return; MK.pend=true;
+  api('/api/markets').then(j=>{ MK.d=j; MK.at=Date.now(); if(tab==='home') render() }).catch(()=>{ MK.at=Date.now()-30000; if(!MK.d){ MK.d={rows:[],at:0}; if(tab==='home') render() } }).finally(()=>MK.pend=false) }
+function mkCard(){ loadMk(); const rows=(MK.d&&MK.d.rows)||[]; if(MK.d&&!rows.length) return '';  // сервер старый или биржи недоступны — карточку не показываем
+  const r2=v=>v==null?'—':v.toFixed(2).replace('.',',');
+  const body = !MK.d ? `<div class="lb" style="padding:10px 0"><span class="spin"></span> Загружаем курсы…</div>`
+    : '<div style="margin-top:4px">'+rows.map(r=>`<div class="mk"><b>${esc(r.ex)}</b>${r.ok?`<span><small>купить</small>${r2(r.buy)}</span><span><small>продать</small>${r2(r.sell)}</span><span class="mks"><small>спред</small>${r2(r.spread)} ₴<em>${r2(r.pct)}%</em></span>`:`<span class="lb" style="grid-column:2/5">нет данных сейчас</span>`}</div>`).join('')+'</div>';
+  const t = MK.d&&MK.d.at ? hhmm(MK.d.at*1000) : '';
+  return `<div class="card" data-t="markets"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="lb">Курсы сейчас · USDT/UAH</span><span class="lb" style="font-size:11px">${t?'обновлено '+t:''}</span></div>${body}<div class="lb" style="font-size:11px;margin-top:8px">Лучшие объявления P2P от 50 USDT, все банки</div></div>` }
 let p2pPeriod='Неделя', p2pFilter='Все', custom=null;
 let PM='avg'; try{ if(localStorage.getItem('pm')==='fifo') PM='fifo' }catch(e){}   // способ прибыли: средняя цена / FIFO (24.11)
 function setPM(m){ hap(); PM=m; try{ localStorage.setItem('pm',m) }catch(e){} render() }
