@@ -184,6 +184,12 @@ function perRange(k){ const t=dayStart(Date.now());
   if(k==='Сегодня') return [t, t+DAYMS]; if(k==='Неделя') return [t-6*DAYMS, t+DAYMS]; if(k==='Месяц'){ const d=new Date(t); d.setDate(1); return [+d, t+DAYMS] }  // с 1-го числа текущего месяца
   const [a,b]=k.slice(1).split('_').map(Number); return [a, b+DAYMS] }
 const st = k => STAT[k] && STAT[k].d;
+// Бюджет сейчас = старт + прибыль P2P (выбранным способом) + доходы − расходы из «Финансов» с точки отсчёта (1.12).
+// Категория «P2P» в Финансах не считается — эта прибыль уже есть в P2P. Долги не считаются.
+function finDelta(){ const pf=BN.profit_from||BN.track_from||0; return TX.filter(t=>!t.debt&&t.ts>=pf&&t.k!=='p2p').reduce((s,t)=>s+uah(t),0) }
+function budgetNow(){ const base=(BN.start_uah||0)+(BN.start_usdt||0)*(BN.start_price||0); if(!BN.connected||base<=0) return null;
+  ensure('Сегодня'); const a=st('Сегодня'); if(!a||!a.cur) return null;
+  const p2p=totOf(a), fin=finDelta(); return {base, p2p, fin, now:base+p2p+fin} }
 const curOf = j => PM==='fifo'&&j.fifo ? Object.assign({},j.cur,{profit:j.fifo.profit,bars:j.fifo.bars}) : j.cur;   // способ прибыли
 const totOf = j => PM==='fifo'&&j.fifo&&j.fifo.total!=null ? j.fifo.total : (j.total_profit||0);
 function statsQ(k){ const [a,b]=perRange(k); let pq='';
@@ -360,8 +366,8 @@ function vHome(){
   if(BN.connected){ ['Сегодня','Неделя','Месяц'].forEach(ensure);
     const a=st('Сегодня'), w=st('Неделя'), m=st('Месяц');
     if(a&&a.cur) today=curOf(a); if(w&&w.cur) week=curOf(w);
-    const base=(BN.start_uah||0)+(BN.start_usdt||0)*(BN.start_price||0);
-    if(a&&a.cur&&base>0) budget=`<div class="card lt" data-t="budget"><div class="lb">Бюджет сейчас</div><div class="md">${fmt(Math.round(base+totOf(a)))} ₴</div><div class="lb">${BN.profit_from?'с '+new Date(BN.profit_from).toLocaleDateString('ru-RU',{day:'numeric',month:'short'})+', '+hhmm(BN.profit_from)+' ':''}было ${fmt(Math.round(base))} ₴ · заработано ${sgn(totOf(a))} ₴</div></div>`;
+    const B=budgetNow();
+    if(B) budget=`<div class="card lt" data-t="budget"><div class="lb">Бюджет сейчас</div><div class="md">${fmt(Math.round(B.now))} ₴</div><div class="lb">${BN.profit_from?'с '+new Date(BN.profit_from).toLocaleDateString('ru-RU',{day:'numeric',month:'short'})+', '+hhmm(BN.profit_from)+' ':''}было ${fmt(Math.round(B.base))} ₴ · P2P ${sgn(B.p2p)} ₴${B.fin?` · финансы ${sgn(B.fin)} ₴`:''}</div></div>`;
     if(BN.sync_error) warn=`<div class="warn">⚠ ${esc(BN.sync_error)}</div>`;
     if(m&&m.cur){ let acc=0; const pts=curOf(m).bars.map(b=>acc+=b[1]), W=320,H=90, lo=Math.min(0,...pts), hi=Math.max(1,...pts);
       const P=pts.map((v,i)=>[i*W/Math.max(pts.length-1,1), H-(v-lo)/(hi-lo)*H*.9-4]);
@@ -464,7 +470,7 @@ function vRat(){
       : `<div class="card lt" style="text-align:center;padding:18px 16px"><span class="lb">${API?'Загружаю рейтинг…':'Откройте приложение кнопкой «Открыть» в чате бота'}</span></div>`)
     : top.length<2 ? `<div class="card lt" style="text-align:center;padding:18px 16px"><span class="lb">Участников пока мало — рейтинг заполнится, когда в боте появятся другие игроки</span></div>` : '';
   const me = R&&R.me;
-  return `${topBar()}<h1 class="ttl">Рейтинг</h1><div class="ssn" data-t="season"><span>🏆 Сезон ${yr}</span><small>сброс 1 января · призы скоро</small></div>
+  return `${topBar()}<h1 class="ttl">Рейтинг</h1><div class="ssn" data-t="season"><span>🏆 Сезон ${yr}</span><small>сброс 1 января</small></div>
   <div class="podw" data-t="podium">${pod}</div>
   ${R&&R.admin?`<div class="lb" style="margin:10px 4px 0;font-size:12px">👁 Вы админ: видите всех, скрытые — тёмные с пометкой «🙈 скрыт»</div>`:''}
   <div data-t="list">${list}</div>${info}<div style="height:${me?90:20}px"></div>
@@ -480,7 +486,7 @@ function vPro(){
   <div class="gt">Настройки</div><div class="grp" data-t="set">
    <button class="it" onclick="tog('showRating',true)"><span class="ie">🏆</span><span><b>Показывать меня в рейтинге</b><small>${store.get('showRating',true)?'другие видят ваш ник и очки':'очки копятся, но другим вас не видно'}</small></span>${sw('showRating',true)}</button>
    <button class="it" onclick="tog('notif',true)"><span class="ie">🔔</span><b>Уведомления</b>${sw('notif',true)}</button>
-   <button class="it" onclick="openStart()"><span class="ie">💰</span><span><b>Мой бюджет</b><small>${(BN.start_uah||BN.start_usdt)?fmt(Math.round((BN.start_uah||0)+(BN.start_usdt||0)*(BN.start_price||0)))+' ₴'+(BN.profit_from?' · с '+new Date(BN.profit_from).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}):'')+' · сбросить':'не указан · ввести'}</small></span><span class="ir">›</span></button></div>
+   <button class="it" onclick="openStart()"><span class="ie">💰</span><span><b>Мой бюджет</b><small>${(BN.start_uah||BN.start_usdt)?(budgetNow()?'сейчас '+fmt(Math.round(budgetNow().now))+' ₴ · было ':'')+fmt(Math.round((BN.start_uah||0)+(BN.start_usdt||0)*(BN.start_price||0)))+' ₴'+(BN.profit_from?' · с '+new Date(BN.profit_from).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}):'')+' · сбросить':'не указан · ввести'}</small></span><span class="ir">›</span></button></div>
   <div class="gt">Помощь</div><div class="grp" data-t="help">
    <button class="it" onclick="resetTours()"><span class="ie">🎓</span><b>Пройти обучение заново</b><span class="ir">›</span></button>
    <button class="it" onclick="exitApp()"><span class="ie">🤖</span><span><b>ИИ-помощник</b><small>задать вопрос в чате бота</small></span><span class="ir">›</span></button>
