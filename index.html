@@ -427,7 +427,7 @@ function vHome(){
   return `${topBar()}${hello}${warn}
   <div class="card" data-t="today"><div class="lb">Прибыль сегодня</div><div class="big">${sgn(today.profit)} ₴</div><div class="lb">Оборот ${fmt(today.turnover)} ₴ · ${fmt(today.orders)} ордеров</div></div>${budget}
   <div class="row" data-t="week"><div class="card"><div class="lb">Неделя</div><div class="md">${sgn(week.profit)} ₴</div></div><div class="card"><div class="lb">Спред</div><div class="md">${sprU(week)}</div></div></div>
-  ${mkCard()}
+  ${SHOW_MK?mkCard():""}
   <button class="pbtn" data-t="check" onclick="openCheck()">🧾 Проверить чек</button>
   ${chart}`;
 }
@@ -435,6 +435,7 @@ function vHome(){
 const MK = {d:null, at:0, pend:false};
 function loadMk(){ if(!API||MK.pend||Date.now()-MK.at<60000) return; MK.pend=true;
   api('/api/markets').then(j=>{ MK.d=j; MK.at=Date.now(); if(tab==='home') render() }).catch(()=>{ MK.at=Date.now()-30000; if(!MK.d){ MK.d={rows:[],at:0}; if(tab==='home') render() } }).finally(()=>MK.pend=false) }
+const SHOW_MK=false;  // карточка «Курсы сейчас» скрыта (Стас 8.12: «пока убери, потом добавим»)
 function mkCard(){ loadMk(); const rows=(MK.d&&MK.d.rows)||[]; if(MK.d&&!rows.length) return '';  // сервер старый или биржи недоступны — карточку не показываем
   const r2=v=>v==null?'—':v.toFixed(2).replace('.',',');
   const body = !MK.d ? `<div class="lb" style="padding:10px 0"><span class="spin"></span> Загружаем курсы…</div>`
