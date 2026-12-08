@@ -23,6 +23,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .md{font-size:22px;font-weight:800;margin-top:4px;white-space:nowrap}
 .row{display:flex;gap:10px}.row>.card{flex:1}
 .pbtn{display:block;width:100%;background:var(--P);color:var(--G);border-radius:18px;padding:15px;font-weight:800;font-size:16px;margin-top:12px;text-align:center}
+.rcp{margin-top:10px;border:1.5px dashed #d8ccb6;border-radius:18px;padding:16px;text-align:center;color:#8a7f72;font-size:14px;background:#fffdf8;outline:none;-webkit-user-select:text;user-select:text}.rcs{margin-top:12px;padding:12px 14px;border-radius:14px;background:#f5efe4;font-size:14px;text-align:center}.rcs.ok{background:#e9f6ea}.rcc{font-family:ui-monospace,Menlo,monospace;font-size:18px;letter-spacing:1px;text-align:center}.rcb{display:flex;gap:8px;margin-top:8px}.rcb button{flex:1;padding:10px;border-radius:12px;border:1px solid #e6ddcc;background:#fff;font-weight:700;font-size:14px}.rcb button.on{background:var(--G);color:var(--C);border-color:var(--G)}.rcm{display:block;margin:12px auto 0;color:#8a7f72;font-size:14px;text-decoration:underline;background:none}
 .gbtn{display:block;width:100%;background:var(--G);color:var(--C);border-radius:18px;padding:15px;font-weight:800;font-size:16px;margin-top:10px;text-align:center}
 .av{border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--G);flex:none;background:var(--P);overflow:hidden}
 .av img{width:100%;height:100%;object-fit:cover}
@@ -285,11 +286,58 @@ function aiAsk(v){ clearTimeout(aiAsk.t); const n=v.trim(); if(n.length<2||!API|
 function aiApply(n,list){ if(!sh.nc||sh.nc.n.trim()!==n) return; const loc=aiEmoji(n), sug=[...new Set([...list,...loc.sug])].slice(0,24);
   if(!sh.nc.pick){ sh.nc.e=list[0]; const el=$('#ncE'); if(el){ el.textContent=list[0]; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop') } }
   const S=$('#ncS'); if(S) S.innerHTML=ncSug(sug); const A=$('#ncAi'); if(A) A.textContent='🤖 ИИ подобрал значки под «'+n+'» — можно выбрать другой' }
-function openCheck(){ $('#sheetIn').innerHTML=`<div class="grab"></div><div style="display:flex;justify-content:flex-end"><button class="rb2" onclick="closeSheet()">✕</button></div><div style="text-align:center;font-size:44px">🧾</div><b style="display:block;text-align:center;font-size:19px;margin-top:6px">Проверка чека</b>
-   <div class="lb" style="text-align:center;color:#8a7f72;margin:8px auto 0;max-width:320px">Отправьте <b>фото или PDF чека</b> в чат бота. ИИ найдёт сумму, дату и код квитанции, даст кнопку проверки на check.gov.ua и сверит чек с вашим ордером Binance.</div>
-   <div class="grp" style="margin-top:14px"><div class="it"><span class="ie">1️⃣</span><b>Закройте приложение</b></div><div class="it"><span class="ie">2️⃣</span><b>Нажмите 📎 и выберите фото или файл чека</b></div><div class="it"><span class="ie">3️⃣</span><b>Через пару секунд придёт ответ</b></div></div>
-   <button class="gbtn" onclick="exitApp()">Перейти в чат</button><div style="height:8px"></div>`;
+// ---------- Проверка чека: без ИИ, всё читается прямо на телефоне (Tesseract OCR + pdf.js, библиотеки лежат в /lib) ----------
+const RC={bank:'gov',code:'',busy:false};
+const RC_URL={gov:'https://check.gov.ua/',privat:'https://privatbank.ua/check'};
+function loadJs(src){ return new Promise((ok,no)=>{ if(document.querySelector('script[src="'+src+'"]')) return ok(); const e=document.createElement('script'); e.src=src; e.onload=ok; e.onerror=()=>no(new Error('load '+src)); document.head.appendChild(e) }) }
+// кириллица, похожая на латиницу, → латиница (OCR часто путает), тире разных видов → «-»
+const LAT={'А':'A','В':'B','Е':'E','К':'K','М':'M','Н':'H','О':'O','Р':'P','С':'C','Т':'T','Х':'X','У':'Y','І':'I','З':'3','Ѕ':'S','Ј':'J','Ԛ':'Q','Ԝ':'W','Ь':'B'};
+const latin = t => (t||'').toUpperCase().replace(/[А-ЯІЇЄҐЅЈԚԜ]/g,c=>LAT[c]||c).replace(/[‐-―−]/g,'-');
+function rcFind(text){ const t=latin(text);
+  const m=[...t.matchAll(/(?<![A-Z0-9])([A-Z0-9]{4})\s?-\s?([A-Z0-9]{4})\s?-\s?([A-Z0-9]{4})\s?-\s?([A-Z0-9]{4})(?![A-Z0-9])/g)];
+  const codes=m.map(x=>x.slice(1,5).join('-')).filter(c=>/[A-Z]/.test(c)&&/\d/.test(c)).concat(m.map(x=>x.slice(1,5).join('-')));
+  const privat=/(П|P)(P|R)(И|I|N|U)(B|V)AT|305299/.test(t);
+  return {code:codes[0]||'',privat} }
+function rcSheet(body){ $('#sheetIn').innerHTML=`<div class="grab"></div><div style="display:flex;justify-content:flex-end"><button class="rb2" onclick="closeSheet()">✕</button></div><div style="text-align:center;font-size:44px">🧾</div><b style="display:block;text-align:center;font-size:19px;margin-top:6px">Проверка чека</b>${body}<div style="height:8px"></div>` }
+function openCheck(){ RC.code=''; RC.bank='gov';
+  rcSheet(`<div class="lb" style="text-align:center;color:#8a7f72;margin:8px auto 0;max-width:320px">Загрузите <b>скриншот или PDF</b> квитанции — я найду код и дам ссылку на проверку.</div>
+   <label class="gbtn" style="cursor:pointer">🖼 Выбрать из галереи или файлов<input type="file" accept="image/*,application/pdf" style="display:none" onchange="rcFile(this.files[0])"></label>
+   <div id="rcPaste" contenteditable="true" class="rcp" onpaste="rcPaste(event)" oninput="this.innerHTML=''">📋 Нажмите сюда и вставьте скопированную картинку</div>
+   <div id="rcOut"></div>
+   <button class="rcm" onclick="rcShow('')">✍️ Ввести код вручную</button>`);
   $('#dim').classList.add('on'); $('#sheet').classList.add('on'); hap('medium') }
+function rcPaste(e){ const it=[...(e.clipboardData||{}).items||[]].find(i=>i.type.startsWith('image/'));
+  e.preventDefault(); if(it) rcFile(it.getAsFile()); else toast('В буфере нет картинки — скопируйте скриншот чека') }
+function rcStatus(t){ const o=$('#rcOut'); if(o) o.innerHTML=`<div class="rcs">${t}</div>` }
+async function rcFile(f){ if(!f||RC.busy) return; RC.busy=true;
+  try{ let text='';
+    if(f.type==='application/pdf'||/\.pdf$/i.test(f.name||'')){ rcStatus('⏳ Открываю PDF…');
+      await loadJs('lib/pdf.min.js'); pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js';
+      const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
+      for(let i=1;i<=Math.min(doc.numPages,2);i++){ const tc=await(await doc.getPage(i)).getTextContent(); text+=tc.items.map(x=>x.str).join(' ')+'\n' }
+      if(!rcFind(text).code){ const pg=await doc.getPage(1), vp=pg.getViewport({scale:3}), cv=document.createElement('canvas'); cv.width=vp.width; cv.height=vp.height;
+        await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise; text+='\n'+await rcOcr(cv) } }
+    else text=await rcOcr(await rcImg(f));
+    const r=rcFind(text); RC.bank=r.privat?'privat':'gov'; rcShow(r.code, true) }
+  catch(e){ console.error(e); rcStatus('😕 Не получилось прочитать файл. Попробуйте другой скриншот или PDF.') }
+  RC.busy=false }
+function rcImg(f){ return new Promise((ok,no)=>{ const im=new Image(); im.onload=()=>{ const k=im.width<1400?Math.min(3,1400/im.width):1, cv=document.createElement('canvas');
+  cv.width=im.width*k; cv.height=im.height*k; const c=cv.getContext('2d'); c.imageSmoothingQuality='high'; c.drawImage(im,0,0,cv.width,cv.height); URL.revokeObjectURL(im.src); ok(cv) }; im.onerror=no; im.src=URL.createObjectURL(f) }) }
+async function rcOcr(cv){ rcStatus('⏳ Загружаю распознавание… (первый раз чуть дольше)');
+  await loadJs('lib/tesseract.min.js');
+  if(!RC.w) RC.w=await Tesseract.createWorker(['ukr','eng'],1,{workerPath:'lib/worker.min.js',corePath:'lib/core',langPath:'lib/lang',gzip:true,
+    logger:m=>{ if(m.status==='recognizing text') rcStatus('🔎 Ищу код на чеке… '+Math.round(m.progress*100)+'%') }});
+  rcStatus('🔎 Ищу код на чеке…'); return (await RC.w.recognize(cv)).data.text }
+function rcShow(code, auto){ RC.code=code; const o=$('#rcOut'); if(!o) return;
+  o.innerHTML=(auto?(code?`<div class="rcs ok">✅ Код найден${RC.bank==='privat'?' · ПриватБанк':''}. Сверьте его с чеком.</div>`
+      :`<div class="rcs">❌ Код не найден. Загрузите скриншот чека целиком и крупнее или PDF — либо впишите код сам.</div>`):'')+
+   `<input class="fld rcc" id="rcCode" value="${esc(code)}" placeholder="XXXX-XXXX-XXXX-XXXX" autocapitalize="characters" autocomplete="off" oninput="RC.code=this.value.trim().toUpperCase()">
+    <div class="rcb"><button class="${RC.bank==='gov'?'on':''}" onclick="RC.bank='gov';rcShow(RC.code)">check.gov.ua</button><button class="${RC.bank==='privat'?'on':''}" onclick="RC.bank='privat';rcShow(RC.code)">ПриватБанк</button></div>
+    <button class="gbtn" onclick="rcGo()">✅ Проверить на ${RC.bank==='privat'?'сайте ПриватБанка':'check.gov.ua'}</button>
+    <div class="lb" style="font-size:12px;margin-top:8px;text-align:center">Код скопируется сам — на сайте просто вставьте его.<br>⚠️ Даже настоящий чек не гарантия: проверьте, что деньги реально пришли на карту.</div>` }
+async function rcGo(){ const c=(RC.code||'').trim(); if(!c){ toast('Впишите код квитанции'); return }
+  try{ await navigator.clipboard.writeText(c); toast('Код скопирован') }catch(e){}
+  const u=RC_URL[RC.bank]; if(tg&&tg.openLink) tg.openLink(u); else window.open(u) }
 const ncSug = sug => sug.map(e=>`<button class="${e===sh.nc.e?'on':''}" onclick="sh.nc.e='${e}';sh.nc.pick=true;$('#ncE').textContent='${e}';[...this.parentNode.children].forEach(b=>b.classList.remove('on'));this.classList.add('on')">${e}</button>`).join('');
 function addCat(){ const n=(sh.nc.n||'').trim(); if(n.length<2){ toast('Название — хотя бы 2 буквы'); return }
   if(UCATS.some(c=>!c.del&&c.t===sh.mode&&c.n.toLowerCase()===n.toLowerCase())){ toast('Такая категория уже есть'); return }
@@ -489,7 +537,6 @@ function vPro(){
    <button class="it" onclick="openStart()"><span class="ie">💰</span><span><b>Мой бюджет</b><small>${(BN.start_uah||BN.start_usdt)?(budgetNow()?'сейчас '+fmt(Math.round(budgetNow().now))+' ₴ · было ':'')+fmt(Math.round((BN.start_uah||0)+(BN.start_usdt||0)*(BN.start_price||0)))+' ₴'+(BN.profit_from?' · с '+new Date(BN.profit_from).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}):'')+' · сбросить':'не указан · ввести'}</small></span><span class="ir">›</span></button></div>
   <div class="gt">Помощь</div><div class="grp" data-t="help">
    <button class="it" onclick="resetTours()"><span class="ie">🎓</span><b>Пройти обучение заново</b><span class="ir">›</span></button>
-   <button class="it" onclick="exitApp()"><span class="ie">🤖</span><span><b>ИИ-помощник</b><small>задать вопрос в чате бота</small></span><span class="ir">›</span></button>
    <button class="it pk" onclick="openLink('https://t.me/Stanshab')"><span class="ie">⭐</span><span><b>Платная консультация</b><small>лично со Станиславом в Telegram</small></span><span class="ir">›</span></button></div>
   <button class="del" data-t="del" onclick="delData()">Удалить мои данные</button>`;
 }
@@ -662,7 +709,7 @@ const TOURS={
  p2p:{t:'P2P',p:'Ваши ордера Binance: прибыль, оборот и спред',s:[['chips','Выберите период: сегодня, неделя, месяц или свой в календаре'],['profit','Чистая прибыль за период, оборот, ордера и спред'],['rates','Средний курс покупки и продажи USDT'],['bars','Прибыль по дням — лучший день подсвечен розовым'],['orders','Все ордера из Binance с фильтром покупка / продажа'],['check','Проверить чек по любому ордеру']]},
  fin:{t:'Финансы',p:'Личные доходы и расходы в одном месте',s:[['total','Итог за месяц: сколько пришло и сколько ушло'],['list','Все записи по дням. Прибыль из P2P попадает сюда сама'],['fab','Нажмите «＋», чтобы добавить расход или доход']]},
  rat:{t:'Рейтинг',p:'Годовой рейтинг пользователей Noir P2P',s:[['season','Сезон длится год и обнуляется 1 января'],['podium','Тройка лидеров сезона — места пока свободны'],['mine','Ваше место и сколько очков до следующего']]},
- pro:{t:'Профиль',p:'Ваш аккаунт, Binance и настройки',s:[['pcard','Ваше место в рейтинге и серия заходов'],['bin','Подключение Binance — ключ только для чтения'],['set','Настройки: рейтинг, уведомления и ваш бюджет'],['help','Обучение, ИИ-помощник и платная консультация'],['del','Здесь можно удалить все свои данные']]}};
+ pro:{t:'Профиль',p:'Ваш аккаунт, Binance и настройки',s:[['pcard','Ваше место в рейтинге и серия заходов'],['bin','Подключение Binance — ключ только для чтения'],['set','Настройки: рейтинг, уведомления и ваш бюджет'],['help','Обучение и платная консультация'],['del','Здесь можно удалить все свои данные']]}};
 let T=null;
 function startTour(k){ if(store.get('tour_'+k)) return; const d=TOURS[k]; if(!d) return; T={k,i:-1,d}; $('#tour').classList.add('on'); $('#spot').style.display='none'; $('#tip').style.display='none';
   const ib=$('#intro'); ib.style.display='flex'; ib.innerHTML=`<div class="ic">${svg(k,64)}</div><h2>${d.t}</h2><div class="ln"></div><p>${d.p}</p><button onclick="tourNext()">Начать</button>`; }
@@ -700,6 +747,7 @@ function loadMe(){ if(!API){ BN.offline=true; return }
 function retryMe(){ hap(); BN.offline=false; render(true); loadMe() }
 loadMe();
 setTimeout(()=>{ $('#splash').classList.add('off'); render(); setTimeout(()=>startTour('home'),600); setTimeout(()=>$('#splash').remove(),600) }, 1700);
+try{ if(new URLSearchParams(location.search).get('open')==='check') setTimeout(openCheck,2500) }catch(e){}
 </script>
 </body>
 </html>
