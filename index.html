@@ -266,26 +266,24 @@ function edbFind(toks){ const sc=[]; if(!EDB||!EDB.length) return [];
     if(b<3) for(const w of ws){ if(w===t) b=Math.max(b,2.5); else if(w.startsWith(t)) b=Math.max(b,2); else if(w.length>=4&&t.startsWith(w)) b=Math.max(b,1) }
     s+=b } if(s) sc.push([s,i,e]) });
   return sc.sort((a,b)=>b[0]-a[0]||a[1]-b[1]).map(x=>x[2]) }
-function aiEmoji(name){ const n=name.toLowerCase().trim(); if(!n) return {e:'✨', sug:EMO_ALL.slice(0,24), sure:false};
+const EMO_INC = ['💵','💼','🪙','⇄','📈','🏷','🔙','🎁','🐷','💳','🏦','💰','💸','🤝','🧾','⭐','🏆','💡','🎉','📊','🛠','💻','🏠','✨'];
+const EMO_EXP = ['🛒','🍽','☕','🚕','🚌','⛽','🏠','📱','🔁','👕','💊','🎁','🎮','🏋','💇','📚','✈','🎉','🐾','💻','🛠','🧸','💙','🧾'];
+function aiEmoji(name, mode){ const n=(name||'').toLowerCase().trim(), base=(mode||sh.mode)==='inc'?EMO_INC:EMO_EXP;
+  if(!n) return {e:base[0], sug:base.slice(0,24), sure:false};
   const cur=EMO.filter(([re])=>re.test(n)).map(x=>x[1]);
   const toks=(n.match(/[a-zа-яёіїєґ']+/g)||[]).filter(t=>t.length>=3).map(stemW);
   let found=edbFind(toks); if(!found.length&&toks.length) found=edbFind(toks.map(t=>t.slice(0,4)).filter(t=>t.length>=3));
-  const hit=[...new Set([...cur,...found])];
-  const pool=EMO_ALL.slice(); const h=[...n].reduce((a,ch)=>(a*31+ch.charCodeAt(0))>>>0,7);
-  for(let i=pool.length-1;i>0;i--){ const j=(h+i*7)%(i+1); [pool[i],pool[j]]=[pool[j],pool[i]] }  // для каждого слова — свой набор
-  return {e:hit[0]||pool[0], sug:[...new Set([...hit,...pool])].slice(0,24), sure:!!hit.length} }
+  const hit=[...new Set([...cur,...found.slice(0,12)])];   // сначала значки по смыслу слова, потом обычные для дохода/расхода — без случайных
+  return {e:hit[0]||base[0], sug:[...new Set([...hit,...base])].slice(0,24), sure:!!hit.length} }
 function saveCats(){ store.set('ucats',UCATS); store.set('catsDirty',1);
   if(API&&BN.profile) api('/api/cats',{cats:UCATS}).then(()=>{ try{localStorage.removeItem('noir_catsDirty')}catch(e){} }).catch(e=>toast(e.message)) }
 function newCat(){ loadEDB(); sh.nc={n:'',e:'✨',pick:false}; drawSheet(); setTimeout(()=>{ const i=$('#ncN'); if(i) i.focus() },60) }
-function ncType(v){ sh.nc.n=v; if(!sh.nc.pick){ const a=aiEmoji(v), el=$('#ncE'); if(a.e!==sh.nc.e&&el){ sh.nc.e=a.e; el.textContent=a.e; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop') } $('#ncS').innerHTML=ncSug(a.sug); $('#ncAi').textContent=v.trim()?(a.sure?'🤖 ИИ подобрал значок — можно выбрать другой':'🤖 Не уверен в значке — выберите подходящий ниже'):'🤖 Впишите название — ИИ подберёт значок' } aiAsk(v) }
-// настоящий ИИ (Gemini на сервере бота): уточняет значки, пока человек печатает
-const AIC={};
-function aiAsk(v){ clearTimeout(aiAsk.t); const n=v.trim(); if(n.length<2||!API||!BN.profile) return;
-  const k=sh.mode+'|'+n.toLowerCase(); if(AIC[k]) return aiApply(n,AIC[k]);
-  aiAsk.t=setTimeout(()=>api('/api/ai/emoji?name='+encodeURIComponent(n)+'&t='+sh.mode).then(j=>{ if(j.emoji&&j.emoji.length){ AIC[k]=j.emoji; aiApply(n,j.emoji) } }).catch(()=>{}),650) }
-function aiApply(n,list){ if(!sh.nc||sh.nc.n.trim()!==n) return; const loc=aiEmoji(n), sug=[...new Set([...list,...loc.sug])].slice(0,24);
-  if(!sh.nc.pick){ sh.nc.e=list[0]; const el=$('#ncE'); if(el){ el.textContent=list[0]; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop') } }
-  const S=$('#ncS'); if(S) S.innerHTML=ncSug(sug); const A=$('#ncAi'); if(A) A.textContent='🤖 ИИ подобрал значки под «'+n+'» — можно выбрать другой' }
+function ncType(v){ if(v!==sh.nc.n) sh.nc.pick=false; sh.nc.n=v; ncFill() }
+// значок и сетка пересчитываются при каждом вводе и при переключении Доход/Расход (если значок не выбран вручную после ввода)
+function ncFill(){ const v=sh.nc.n, a=aiEmoji(v), el=$('#ncE');
+  if(!sh.nc.pick){ if(a.e!==sh.nc.e&&el){ el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop') } sh.nc.e=a.e; if(el) el.textContent=a.e }
+  const S=$('#ncS'); if(S) S.innerHTML=ncSug(a.sug);
+  const A=$('#ncAi'); if(A) A.textContent=v.trim()?(a.sure?'✨ Значок подобран по названию — можно выбрать другой':'🤔 Не нашёл точный значок — выберите подходящий'):'✨ Впишите название — значок подберётся сам' }
 // ---------- Проверка чека: без ИИ, всё читается прямо на телефоне (Tesseract OCR + pdf.js, библиотеки лежат в /lib) ----------
 const RC={bank:'gov',code:'',busy:false};
 const RC_URL={gov:'https://check.gov.ua/',privat:'https://privatbank.ua/check'};
@@ -440,9 +438,9 @@ function loadMk(){ if(!API||MK.pend||Date.now()-MK.at<60000) return; MK.pend=tru
 function mkCard(){ loadMk(); const rows=(MK.d&&MK.d.rows)||[]; if(MK.d&&!rows.length) return '';  // сервер старый или биржи недоступны — карточку не показываем
   const r2=v=>v==null?'—':v.toFixed(2).replace('.',',');
   const body = !MK.d ? `<div class="lb" style="padding:10px 0"><span class="spin"></span> Загружаем курсы…</div>`
-    : '<div style="margin-top:4px">'+rows.map(r=>`<div class="mk"><b>${esc(r.ex)}</b>${r.ok?`<span><small>купить</small>${r2(r.buy)}</span><span><small>продать</small>${r2(r.sell)}</span><span class="mks"><small>спред</small>${r2(r.spread)} ₴<em>${r2(r.pct)}%</em></span>`:`<span class="lb" style="grid-column:2/5">нет данных сейчас</span>`}</div>`).join('')+'</div>';
+    : '<div style="margin-top:4px">'+rows.map(r=>`<div class="mk"><b>${esc(r.ex)}</b>${r.ok?`<span><small>купить</small>${r2(r.sell)}</span><span><small>продать</small>${r2(r.buy)}</span><span class="mks"><small>спред</small>${r2(r.spread)} ₴<em>${r2(r.pct)}%</em></span>`:`<span class="lb" style="grid-column:2/5">нет данных сейчас</span>`}</div>`).join('')+'</div>';
   const t = MK.d&&MK.d.at ? hhmm(MK.d.at*1000) : '';
-  return `<div class="card" data-t="markets"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="lb">Курсы сейчас · USDT/UAH</span><span class="lb" style="font-size:11px">${t?'обновлено '+t:''}</span></div>${body}<div class="lb" style="font-size:11px;margin-top:8px">Лучшие объявления P2P от 50 USDT, все банки</div></div>` }
+  return `<div class="card" data-t="markets"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="lb">Курсы сейчас · USDT/UAH</span><span class="lb" style="font-size:11px">${t?'обновлено '+t:''}</span></div>${body}<div class="lb" style="font-size:11px;margin-top:8px">Цены для мейкера (своё объявление): купить — по лучшей цене покупателей, продать — по лучшей цене продавцов · от 50 USDT, все банки</div></div>` }
 let p2pPeriod='Неделя', p2pFilter='Все', custom=null;
 let PM='avg'; try{ if(localStorage.getItem('pm')==='fifo') PM='fifo' }catch(e){}   // способ прибыли: средняя цена / FIFO (24.11)
 function setPM(m){ hap(); PM=m; try{ localStorage.setItem('pm',m) }catch(e){} render() }
@@ -601,7 +599,7 @@ function drawSheet(){
   $('#sheetIn').innerHTML = `<div class="grab"></div>
   <div style="display:flex;justify-content:space-between;align-items:center;position:relative">
     <button class="rb2" onclick="closeSheet()">✕</button>
-    <div class="tg2" style="margin:0"><button class="${sh.mode==='inc'?'on':''}" onclick="sh.mode='inc';drawSheet()">▲ ${sh.debt?'Мне должны':'Доход'}</button><button class="${sh.mode==='exp'?'on':''}" onclick="sh.mode='exp';drawSheet()">▼ ${sh.debt?'Я должен':'Расход'}</button></div>
+    <div class="tg2" style="margin:0"><button class="${sh.mode==='inc'?'on':''}" onclick="if(sh.nc)sh.nc.pick=false;sh.mode='inc';drawSheet()">▲ ${sh.debt?'Мне должны':'Доход'}</button><button class="${sh.mode==='exp'?'on':''}" onclick="if(sh.nc)sh.nc.pick=false;sh.mode='exp';drawSheet()">▼ ${sh.debt?'Я должен':'Расход'}</button></div>
     <button class="rb2" onclick="sh.menu=!sh.menu;drawSheet()">⋮</button>
     ${sh.menu?`<div class="menu"><button onclick="repeatTx()">🔁 Повтор</button>${sh.id?`<button style="color:var(--T)" onclick="delTx()">🗑 Удалить</button>`:''}<div class="mh">Вид</div>
       <button onclick="sh.debt=true;sh.menu=false;drawSheet()">${sh.debt?'✓ ':''}🤝 Долг</button><button onclick="sh.debt=false;sh.menu=false;drawSheet()">${!sh.debt?'✓ ':''}🧮 Калькулятор</button></div>`:''}
@@ -612,12 +610,13 @@ function drawSheet(){
   ${sh.debt?`<input class="note" placeholder="${sh.mode==='exp'?'Кому я должен':'Кто мне должен'}" maxlength="30" value="${esc(sh.who)}" oninput="sh.who=this.value">`:''}
   <input class="note" placeholder="Заметка" maxlength="60" value="${esc(sh.note)}" oninput="sh.note=this.value">
   ${sh.debt?'':sh.nc?`<div class="ncat"><div class="nr"><div class="ne" id="ncE" style="background:${CPAL[UCATS.length%CPAL.length]}">${sh.nc.e}</div><input id="ncN" maxlength="20" placeholder="Название, например «Такси»" value="${esc(sh.nc.n)}" oninput="ncType(this.value)" autocomplete="off"></div>
-     <div class="es" id="ncS">${ncSug(aiEmoji(sh.nc.n).sug)}</div><div class="ai" id="ncAi">🤖 Впишите название — ИИ подберёт значок</div>
+     <div class="es" id="ncS"></div><div class="ai" id="ncAi"></div>
      <div class="bt"><button style="background:#efe8da" onclick="sh.nc=null;drawSheet()">Отмена</button><button style="background:var(--G);color:var(--C)" onclick="addCat()">Добавить</button></div></div>`
    :`<div class="cats" style="margin-top:8px">${cats.map(k=>{ const c=catInfo(k); return `<button class="cat ${k===sh.cat?'on':''}" style="background:${c[2]};color:${c[3]||'#353535'}" onclick="sh.cat='${k}';drawSheet()">${c[0]}${k===sh.cat&&/^u\d/.test(k)?`<span class="x" onclick="event.stopPropagation();delCat('${k}')">×</span>`:''}</button>` }).join('')}<button class="cat add" onclick="newCat()">＋</button></div>
      <div class="cl">${esc(catInfo(sh.cat)[1])}</div>${/^u\d/.test(sh.cat)?`<button class="cdel" onclick="delCat('${sh.cat}')">🗑 Удалить категорию</button>`:''}`}
   <div class="kp4">${['1','2','3','+','4','5','6','−','7','8','9','×',',','0','⌫','÷'].map(x=>`<button class="k ${'+−×÷'.includes(x)?'op':''}" onclick="key('${x}')">${x}</button>`).join('')}</div>
   <button class="gbtn" onclick="saveTx()">Сохранить</button>`;
+  if(sh.nc&&!sh.debt) ncFill();
 }
 function key(x){ hap(); let e=sh.expr;
   if(x==='⌫') e = e.length>1?e.slice(0,-1):'0';
