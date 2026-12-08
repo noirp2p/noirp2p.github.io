@@ -651,7 +651,7 @@ function exitApp(){ if(tg) tg.close(); }
 // ---------- подключение Binance ----------
 let bnBusy=false;
 const BN_FORM = () => `<div class="grab"></div><b style="font-size:19px">🔑 Подключение Binance</b>
-  <ol class="steps"><li><span>В приложении Binance нажмите на <b>аватарку профиля</b> (слева вверху) → <b>«API-ключ»</b></span></li><li><span><b>«Создать API»</b> → <b>«Сгенерированный системой»</b>, название Noir P2P</span></li><li><span>В правах оставьте только <b>«Разрешить чтение»</b></span></li><li><span>Скопируйте API Key и Secret Key сюда</span></li></ol>
+  <ol class="steps"><li><span>В приложении Binance: <b>аватарка</b> (слева вверху) → <b>ваше имя ›</b> → <b>«Безопасность»</b> → <b>«Ключ API»</b></span></li><li><span><b>«Создать API»</b> → <b>«Сгенерированный системой»</b>, название Noir P2P</span></li><li><span>В правах оставьте только <b>«Разрешить чтение»</b></span></li><li><span>Скопируйте API Key и Secret Key сюда</span></li></ol>
   <div class="warn">⚠ Не включайте торговлю и вывод. Бот примет только ключ «только чтение», и хранит его зашифрованным.</div>
   <input class="fld" id="bnK" type="password" placeholder="API Key" autocomplete="off" autocapitalize="off" spellcheck="false">
   <input class="fld" id="bnS" type="password" placeholder="Secret Key" autocomplete="off" autocapitalize="off" spellcheck="false">
