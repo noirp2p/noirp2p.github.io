@@ -168,7 +168,8 @@ const store = { get(k,d){ try{ const v=localStorage.getItem('noir_'+k); return v
 function toast(t){ const el=$('#toast'); el.textContent=t; el.classList.add('on'); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove('on'),t.length>40?3200:1800) }
 
 // ---------- связь с ботом (шаг 5: Binance) ----------
-const API = (()=>{ try{ const u=new URLSearchParams(location.search).get('api')||''; return /^(https:\/\/[a-z0-9.-]+|http:\/\/127\.0\.0\.1:\d+)$/i.test(u)?u:'' }catch(e){ return '' } })();
+const API_OK = ['https://showing-shallot-briskness.ngrok-free.dev'];  // только наши серверы: чужой ?api= игнорируем (пентест 10.12)
+const API = (()=>{ try{ const u=new URLSearchParams(location.search).get('api')||''; return API_OK.includes(u)||/^http:\/\/127\.0\.0\.1:\d+$/.test(u)?u:'' }catch(e){ return '' } })();
 let BN = {connected:false, loaded:false};
 const STAT = {}, PEND = {};
 async function api(path, body){
@@ -235,9 +236,10 @@ const RAT = {d:null, at:0, err:null, p:0};
 const plDays = n => n%10===1&&n%100!==11?'день':(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'дня':'дней');
 function setProf(p){ if(!p) return; ME.place=p.place||'—'; ME.pts=p.pts||0; ME.streak=p.streak||0;
   if(p.name) store.set('name',p.name); store.set('showRating',!!p.show_rating); store.set('notif',!!p.notif);
-  if(Array.isArray(p.cats)&&!store.get('catsDirty')){ UCATS=p.cats; store.set('ucats',UCATS) } }
+  if(Array.isArray(p.cats)&&!store.get('catsDirty')){ UCATS=p.cats.filter(okCat); store.set('ucats',UCATS) } }
 // ---------- свои категории «Финансов»: эмодзи подбирает ИИ-словарь (позже — Gemini) ----------
-let UCATS = store.get('ucats', []);
+const okCat = c => c && /^u\d{1,16}$/.test(c.id) && typeof c.n==='string' && c.n.length<=30 && typeof c.e==='string' && c.e.length<=8 && !/[<>"'`&\\]/.test(c.e);  // имя экранируется при выводе (апостроф в «Кав'ярня» можно)
+let UCATS = (store.get('ucats', [])||[]).filter(okCat);
 const CPAL = ['#E8B4A0','#CCBAAA','#F2C6CC','#d8cfc0','#B9A6C9','#E4DCCD','#D9826F'];
 const NONE = ['💸','Без категории','#E4DCCD'];
 function catInfo(k){ const u=UCATS.find(c=>c.id===k); if(u) return [u.e,u.n,CPAL[(+u.id.slice(1))%CPAL.length]]; return CAT[k]||NONE }
@@ -352,7 +354,7 @@ function showAwards(){ if(!AWQ.length||$('.aw')) return; if($('#splash')||T){ se
   const L=AWQ; AWQ=[]; const tot=L.reduce((a,x)=>a+x.pts,0); if(!tot) return;
   const row = x => x.kind==='day' ? ['🔥','За вход сегодня','Серия: '+x.streak+' '+plDays(x.streak)+' подряд']
     : x.kind==='api' ? ['🔑','За подключение Binance API','один раз — навсегда']
-    : x.kind==='turn' ? ['📈','Оборот за '+MONN[+x.key.slice(5,7)-1],'закуп больше '+fmt(x.level)+' ₴'] : ['🎁','Бонус от админа',x.reason||''];
+    : x.kind==='turn' ? ['📈','Оборот за '+MONN[+x.key.slice(5,7)-1],'закуп больше '+fmt(x.level)+' ₴'] : ['🎁','Бонус от админа',esc(x.reason||'')];
   document.body.insertAdjacentHTML('beforeend',`<div class="aw" onclick="hideAw()"><div class="in"><div class="big">+<span class="cnt" data-v="${tot}">0</span><small>${tot%10===1&&tot%100!==11?'очко':(tot%10>=2&&tot%10<=4&&(tot%100<10||tot%100>=20)?'очка':'очков')} в рейтинг 🏆</small></div>
     ${L.map((x,i)=>{ const [ic,t,sub]=row(x); return `<div class="ln" style="animation-delay:${.35+i*.12}s"><i>${ic}</i><span>${t}${sub?`<small>${sub}</small>`:''}</span><b>+${x.pts}</b></div>` }).join('')}</div></div>`);
   const c=$('.aw .cnt'), t0=performance.now(); const f=t=>{ const k=Math.min(1,(t-t0)/900); c.textContent=Math.round(tot*(1-Math.pow(1-k,3))); if(k<1) requestAnimationFrame(f) }; setTimeout(()=>requestAnimationFrame(f),350);
@@ -497,8 +499,8 @@ function vFin(){
   const sorted=[...TX].sort((x,y)=>y.ts-x.ts), groups={}; sorted.forEach(t=>(groups[dayLabel(t.ts)]=groups[dayLabel(t.ts)]||[]).push(t));
   const list = Object.entries(groups).map(([d,ts])=>{ const sum=ts.filter(t=>!t.debt).reduce((s,t)=>s+uah(t),0);
     return `<div class="dh"><span>${d}</span><b>${sum>=0?'+':'−'}${fmt(Math.abs(sum))} ₴</b></div>`+ts.map(t=>{const c=catInfo(t.k);
-      const sub=[t.debt?(t.a>0?'Мне должны':'Я должен')+(t.who?' · '+esc(t.who):''):'', t.n?esc(t.n):(t.src||'')].filter(Boolean).join(' · ');
-      return `<button class="tr" style="width:100%;text-align:left" onclick="openSheet(${t.id})"><div class="ti" style="background:${t.debt?'#E4DCCD':c[2]};color:${c[3]||'#353535'}">${t.debt?'🤝':c[0]}</div><div style="flex:1;min-width:0"><b>${t.debt?'Долг':c[1]}</b>${sub?`<small>${sub}</small>`:''}</div><div class="ta ${t.a<0?'m':''}">${t.a>0?'+':'−'}${money(Math.abs(t.a),t.cur||'UAH')}</div></button>`}).join('')}).join('');
+      const sub=[t.debt?(t.a>0?'Мне должны':'Я должен')+(t.who?' · '+esc(t.who):''):'', t.n?esc(t.n):esc(t.src||'')].filter(Boolean).join(' · ');
+      return `<button class="tr" style="width:100%;text-align:left" onclick="openSheet(${t.id})"><div class="ti" style="background:${t.debt?'#E4DCCD':c[2]};color:${c[3]||'#353535'}">${t.debt?'🤝':esc(c[0])}</div><div style="flex:1;min-width:0"><b>${t.debt?'Долг':esc(c[1])}</b>${sub?`<small>${sub}</small>`:''}</div><div class="ta ${t.a<0?'m':''}">${t.a>0?'+':'−'}${money(Math.abs(t.a),t.cur||'UAH')}</div></button>`}).join('')}).join('');
   return `${topBar()}<h1 class="ttl">Финансы</h1>
   <div data-t="total" style="text-align:center;margin-top:8px"><span style="font-size:14px;opacity:.6">Итог за этот месяц</span><div style="font-size:46px;font-weight:800;letter-spacing:-1px;margin-top:4px">${inc-exp<0?"−":""}${fmt(Math.abs(inc-exp))} ₴</div>
   <div style="display:flex;justify-content:center;gap:22px;font-weight:700;font-size:17px"><span>▲ ${fmt(inc)} ₴</span><span style="color:var(--T)">▼ ${fmt(exp)} ₴</span></div></div>
@@ -613,7 +615,7 @@ function drawSheet(){
   ${sh.debt?'':sh.nc?`<div class="ncat"><div class="nr"><div class="ne" id="ncE" style="background:${CPAL[UCATS.length%CPAL.length]}">${sh.nc.e}</div><input id="ncN" maxlength="20" placeholder="Название, например «Такси»" value="${esc(sh.nc.n)}" oninput="ncType(this.value)" autocomplete="off"></div>
      <div class="es" id="ncS"></div><div class="ai" id="ncAi"></div>
      <div class="bt"><button style="background:#efe8da" onclick="sh.nc=null;drawSheet()">Отмена</button><button style="background:var(--G);color:var(--C)" onclick="addCat()">Добавить</button></div></div>`
-   :`<div class="cats" style="margin-top:8px">${cats.map(k=>{ const c=catInfo(k); return `<button class="cat ${k===sh.cat?'on':''}" style="background:${c[2]};color:${c[3]||'#353535'}" onclick="sh.cat='${k}';drawSheet()">${c[0]}${k===sh.cat&&/^u\d/.test(k)?`<span class="x" onclick="event.stopPropagation();delCat('${k}')">×</span>`:''}</button>` }).join('')}<button class="cat add" onclick="newCat()">＋</button></div>
+   :`<div class="cats" style="margin-top:8px">${cats.map(k=>{ const c=catInfo(k); return `<button class="cat ${k===sh.cat?'on':''}" style="background:${c[2]};color:${c[3]||'#353535'}" onclick="sh.cat='${k}';drawSheet()">${esc(c[0])}${k===sh.cat&&/^u\d/.test(k)?`<span class="x" onclick="event.stopPropagation();delCat('${k}')">×</span>`:''}</button>` }).join('')}<button class="cat add" onclick="newCat()">＋</button></div>
      <div class="cl">${esc(catInfo(sh.cat)[1])}</div>${/^u\d/.test(sh.cat)?`<button class="cdel" onclick="delCat('${sh.cat}')">🗑 Удалить категорию</button>`:''}`}
   <div class="kp4">${['1','2','3','+','4','5','6','−','7','8','9','×',',','0','⌫','÷'].map(x=>`<button class="k ${'+−×÷'.includes(x)?'op':''}" onclick="key('${x}')">${x}</button>`).join('')}</div>
   <button class="gbtn" onclick="saveTx()">Сохранить</button>`;
