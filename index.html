@@ -561,7 +561,9 @@ function vPro(){
    <button class="it" onclick="openStart()"><span class="ie">💰</span><span><b>Мой бюджет</b><small>${(BN.start_uah||BN.start_usdt)?(budgetNow()?'сейчас '+fmt(Math.round(budgetNow().now))+' ₴ · было ':'')+fmt(Math.round((BN.start_uah||0)+(BN.start_usdt||0)*(BN.start_price||0)))+' ₴'+(BN.profit_from?' · с '+new Date(BN.profit_from).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}):'')+' · сбросить':'не указан · ввести'}</small></span><span class="ir">›</span></button></div>
   <div class="gt">Помощь</div><div class="grp" data-t="help">
    <button class="it" onclick="resetTours()"><span class="ie">🎓</span><b>Пройти обучение заново</b><span class="ir">›</span></button>
-   <button class="it pk" onclick="openLink('https://t.me/Stanshab')"><span class="ie">⭐</span><span><b>Платная консультация</b><small>лично со Станиславом в Telegram</small></span><span class="ir">›</span></button></div>
+   <button class="it pk" onclick="openLink('https://t.me/Stanshab')"><span class="ie">⭐</span><span><b>Платная консультация</b><small>лично со Станиславом в Telegram</small></span><span class="ir">›</span></button>
+   <button class="it" onclick="openLink('https://t.me/Stanshab')"><span class="ie">💬</span><span><b>Есть вопросы? Пишите Станиславу</b><small>@Stanshab</small></span><span class="ir">›</span></button></div>
+  <div class="card lt" style="margin-top:10px;padding:12px 14px;font-size:13px;line-height:1.45">⚠️ <b>Осторожно, мошенники.</b> У Станислава <b>только один</b> аккаунт в Telegram — <b>@Stanshab</b>. Мошенники могут писать вам с похожих ников (например, @Stanshab_, @Stannshab, @Stanshab_support) и выдавать себя за него.<br>Станислав <b>никогда</b> не просит пароли, коды из SMS, или ваши API-ключи Binance. Пишите только по кнопкам в этом приложении.</div>
   <button class="del" data-t="del" onclick="delData()">Удалить мои данные</button>`;
 }
 
