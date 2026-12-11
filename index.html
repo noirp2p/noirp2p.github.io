@@ -173,7 +173,8 @@ function toast(t){ const el=$('#toast'); el.textContent=t; el.classList.add('on'
 
 // ---------- связь с ботом (шаг 5: Binance) ----------
 const API_OK = ['https://2-31-155-129.sslip.io','https://showing-shallot-briskness.ngrok-free.dev'];  // только наши серверы: чужой ?api= игнорируем (пентест 10.12)
-const API = (()=>{ try{ const u=new URLSearchParams(location.search).get('api')||''; return API_OK.includes(u)||/^http:\/\/127\.0\.0\.1:\d+$/.test(u)?u:'' }catch(e){ return '' } })();
+const API_MAIN = 'https://2-31-155-129.sslip.io';  // сервер Hetzner (11.12): старые кнопки с ?api=ngrok или без api ведут сюда
+const API = (()=>{ try{ const u=new URLSearchParams(location.search).get('api')||''; if(/^http:\/\/127\.0\.0\.1:\d+$/.test(u)) return u; return API_OK.includes(u)&&u!==API_OK[1]?u:API_MAIN }catch(e){ return API_MAIN } })();
 let BN = {connected:false, loaded:false};
 const STAT = {}, PEND = {};
 async function api(path, body){
