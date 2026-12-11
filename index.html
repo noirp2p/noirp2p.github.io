@@ -321,7 +321,11 @@ function openCheck(){ RC.code=''; RC.bank='gov';
 function rcPaste(e){ const it=[...(e.clipboardData||{}).items||[]].find(i=>i.type.startsWith('image/'));
   e.preventDefault(); if(it) rcFile(it.getAsFile()); else toast('В буфере нет картинки — скопируйте скриншот чека') }
 function rcStatus(t){ const o=$('#rcOut'); if(o) o.innerHTML=`<div class="rcs">${t}</div>` }
-async function rcFile(f){ if(!f||RC.busy) return; RC.busy=true;
+const RC_MAX=10*1024*1024;  // чек — не больше 10 МБ (Стас 11.12)
+async function rcFile(f){ if(!f||RC.busy) return;
+  if(f.size>RC_MAX){ rcStatus('❌ Файл слишком большой ('+(f.size/1048576).toFixed(1)+' МБ). Максимум 10 МБ — пришлите скриншот или PDF поменьше.'); hap('heavy'); return }
+  if(!/^image\/|^application\/pdf$/.test(f.type||'')&&!/\.(pdf|png|jpe?g|webp|heic)$/i.test(f.name||'')){ rcStatus('❌ Нужен скриншот (картинка) или PDF чека.'); return }
+  RC.busy=true;
   try{ let text='';
     if(f.type==='application/pdf'||/\.pdf$/i.test(f.name||'')){ rcStatus('⏳ Открываю PDF…');
       await loadJs('lib/pdf.min.js'); pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js';
