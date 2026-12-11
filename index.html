@@ -120,7 +120,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 #splash h1{font-family:Georgia,serif;font-weight:400;color:var(--C);font-size:40px;margin:22px 0 0;opacity:0;animation:fi .6s .7s forwards}
 #splash p{color:var(--B);margin:6px 0 0;font-size:14px;opacity:0;animation:fi .6s .9s forwards}@keyframes fi{to{opacity:1}}
 #tour{position:fixed;inset:0;z-index:60;display:none}#tour.on{display:block}
-#tcatch{position:absolute;inset:0}
+#tcatch{position:absolute;inset:0}#tour{touch-action:none;overscroll-behavior:none}html.tlock,html.tlock body{overflow:hidden!important;overscroll-behavior:none}
 #spot{position:fixed;border-radius:18px;box-shadow:0 0 0 9999px rgba(18,18,18,.66),0 0 0 3px var(--P);transition:all .35s cubic-bezier(.3,.9,.3,1);pointer-events:none}
 #tip{position:fixed;left:16px;right:16px;max-width:448px;margin:0 auto;background:var(--C);border-radius:20px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.35);transition:top .35s}
 #tip p{margin:0 0 12px;font-size:15px;line-height:1.4}#tip .tr2{display:flex;justify-content:space-between;align-items:center}#tip small{opacity:.5}
@@ -756,6 +756,12 @@ function tourNext(){ hap(); $('#intro').style.display='none'; T.i++; const st=T.
     $('#tnext').textContent = T.i===st.length-1?'Готово':'Далее';
     const below = r.bottom+170 < innerHeight; tip.style.top = (below ? r.bottom+16 : Math.max(16, r.top-16-tip.offsetHeight))+'px' }, fixed?0:260) }
 $('#tnext').onclick=tourNext;
+/* обучение: без прокрутки и нажатий, только «Далее» (телефон и ПК) */
+const tourOn=()=>$('#tour').classList.contains('on');
+const tourBlock=e=>{ if(tourOn()&&e.cancelable) e.preventDefault() };
+['wheel','touchmove'].forEach(ev=>addEventListener(ev,tourBlock,{passive:false,capture:true}));
+addEventListener('keydown',e=>{ if(!tourOn()) return; if(e.key==='Enter'&&(document.activeElement===$('#tnext')||document.activeElement===document.querySelector('#intro button'))) return; e.preventDefault(); e.stopPropagation() },true);
+new MutationObserver(()=>{ const on=tourOn(); document.documentElement.classList.toggle('tlock',on); try{ on?tg.disableVerticalSwipes():tg.enableVerticalSwipes() }catch(e){} if(on){ try{document.activeElement&&document.activeElement.blur()}catch(e){} } }).observe($('#tour'),{attributes:true,attributeFilter:['class']});
 $('#tcatch').onclick=()=>{ const t=$('#tip'); t.classList.remove('shake'); void t.offsetWidth; t.classList.add('shake'); $('#hint').classList.add('on'); clearTimeout(T&&T.h); setTimeout(()=>$('#hint').classList.remove('on'),1600); try{tg.HapticFeedback.notificationOccurred('warning')}catch(e){} };
 function resetTours(){ Object.keys(TOURS).forEach(k=>{try{localStorage.removeItem('noir_tour_'+k)}catch(e){}}); go('home',true) }
 function countUp(){ document.querySelectorAll('.cnt').forEach(e=>{ const v=+e.dataset.v, t0=performance.now();
