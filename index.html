@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://telegram.org 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://t.me https://*.telegram.org; connect-src 'self' https://2-31-155-129.sslip.io http://127.0.0.1:*; worker-src 'self' blob:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Noir P2P</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -172,9 +173,10 @@ const store = { get(k,d){ try{ const v=localStorage.getItem('noir_'+k); return v
 function toast(t){ const el=$('#toast'); el.textContent=t; el.classList.add('on'); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove('on'),t.length>40?3200:1800) }
 
 // ---------- связь с ботом (шаг 5: Binance) ----------
-const API_OK = ['https://2-31-155-129.sslip.io','https://showing-shallot-briskness.ngrok-free.dev'];  // только наши серверы: чужой ?api= игнорируем (пентест 10.12)
-const API_MAIN = 'https://2-31-155-129.sslip.io';  // сервер Hetzner (11.12): старые кнопки с ?api=ngrok или без api ведут сюда
-const API = (()=>{ try{ const u=new URLSearchParams(location.search).get('api')||''; if(/^http:\/\/127\.0\.0\.1:\d+$/.test(u)) return u; return API_OK.includes(u)&&u!==API_OK[1]?u:API_MAIN }catch(e){ return API_MAIN } })();
+const API_MAIN = 'https://2-31-155-129.sslip.io';  // сервер Hetzner (11.12)
+const API_OK = [API_MAIN];  // только наш сервер: чужой ?api= игнорируем; старые кнопки (ngrok) и ссылки без api → API_MAIN
+const API = (()=>{ try{ const u=new URLSearchParams(location.search).get('api')||''; const dev=['localhost','127.0.0.1'].includes(location.hostname);
+  if(dev&&/^http:\/\/127\.0\.0\.1:\d+$/.test(u)) return u; return API_OK.includes(u)?u:API_MAIN }catch(e){ return API_MAIN } })();
 let BN = {connected:false, loaded:false};
 const STAT = {}, PEND = {};
 async function api(path, body){
@@ -212,7 +214,9 @@ function ensure(k){ if(!BN.connected || PEND[k] || (STAT[k] && Date.now()-STAT[k
     .finally(()=>{ delete PEND[k]; if(!T) render(true) }) }
 const OFFLINE_CARD = () => `<div class="card lt" data-t="chart" style="text-align:center;padding:22px 16px"><div style="font-size:34px">📡</div><b style="font-size:17px;display:block;margin-top:6px">Нет связи с ботом</b><div class="lb" style="margin:6px auto 0;max-width:270px">${API?'Бот сейчас не в сети или сменил адрес. Закройте приложение и откройте его кнопкой «Открыть» в чате бота.':'Откройте приложение кнопкой «Открыть» в чате бота.'}</div>${API?'<button class="gbtn" onclick="retryMe()">Повторить</button>':''}</div>`;
 const sgn = v => (v<0?'−':'')+fmt(Math.abs(v));
-const rate = v => v ? v.toFixed(2).replace('.',',') : '—';
+const own = (o,k) => Object.prototype.hasOwnProperty.call(o,k);
+const N = v => Number.isFinite(+v) ? +v : 0;   // число с сервера/хранилища → только число
+const rate = v => N(v) ? N(v).toFixed(2).replace('.',',') : '—';
 const sprU = c => (c&&c.avg_buy&&c.avg_sell ? (c.avg_sell-c.avg_buy).toFixed(2) : '0').replace('.',',')+' ₴'; // спред в гривнах: ср. продажа − ср. покупка за 1 USDT
 const hhmm = ts => { const d=new Date(ts); return pad2(d.getHours())+':'+pad2(d.getMinutes()) };
 
@@ -230,7 +234,9 @@ const CAT = {p2p:['⇄','P2P','#353535','#F9F5E9'],home:['🛋','Жильё','#C
 const EXP_CATS = ['food','home','cafe','tr','fun','gift'], INC_CATS = ['p2p','biz','bud','gift'];
 const CUR={UAH:['₴',1],USD:['$',41.5],EUR:['€',45],USDT:['USDT',41.6]};
 const now0=Date.now(), H=36e5;
-let TX = store.get('tx2', []);
+const fixTx = t => t && typeof t==='object' ? Object.assign({}, t, {id:+t.id, a:+t.a, ts:+t.ts}) : null;   // старые записи со строками → числа
+const okTx = t => t && Number.isSafeInteger(t.id) && t.id>0 && Number.isFinite(t.a) && Number.isFinite(t.ts) && own(CUR, t.cur||'UAH') && (t.k==null||typeof t.k==='string');
+let TX = (Array.isArray(store.get('tx2', []))?store.get('tx2', []):[]).map(fixTx).filter(okTx);
 const uah = t => t.a*CUR[t.cur||'UAH'][1];
 const money = (v,cur='UAH') => (cur==='USDT'? fmt(v)+' USDT' : fmt(v)+' '+CUR[cur][0]);
 function dayLabel(ts){ const d=new Date(ts); d.setHours(0,0,0,0); const t=new Date(); t.setHours(0,0,0,0); const diff=Math.round((t-d)/864e5);
@@ -248,7 +254,7 @@ const okCat = c => c && /^u\d{1,16}$/.test(c.id) && typeof c.n==='string' && c.n
 let UCATS = (store.get('ucats', [])||[]).filter(okCat);
 const CPAL = ['#E8B4A0','#CCBAAA','#F2C6CC','#d8cfc0','#B9A6C9','#E4DCCD','#D9826F'];
 const NONE = ['💸','Без категории','#E4DCCD'];
-function catInfo(k){ const u=UCATS.find(c=>c.id===k); if(u) return [u.e,u.n,CPAL[(+u.id.slice(1))%CPAL.length]]; return CAT[k]||NONE }
+function catInfo(k){ const u=UCATS.find(c=>c.id===k); if(u) return [u.e,u.n,CPAL[(+u.id.slice(1))%CPAL.length]]; return own(CAT,k)?CAT[k]:NONE }
 const EMO = [[/кафе|кофе|кав|coffee|старбак/, '☕'],[/ресторан|рест|суш|пицц|бургер|шаурм|шаверм|кебаб|хот-?дог|обед|обід|ужин|вечер|сніданок|завтрак|ланч|столов|їдальн|макдон|mcdon|kfc|фастфуд|доставк|глово|glovo|bolt food/, '🍽'],
  [/сладк|солодк|десерт|морожен|морозив|торт|конфет|цукер/, '🍰'],[/еда|продукт|магаз|супермар|сільпо|сильпо|атб|novus|новус|фора|ашан|їж|харч/, '🛒'],[/такси|uber|убер|bolt|болт|uklon|уклон/, '🚕'],
  [/транспорт|метро|автобус|маршрут|проезд|проїзд|трамва|тролейб/, '🚌'],[/бенз|заправ|топлив|пальн|окко|wog|авто|машин|сто\b|шин/, '⛽'],
@@ -308,7 +314,7 @@ function rcSheet(body){ $('#sheetIn').innerHTML=`<div class="grab"></div><div st
 function openCheck(){ RC.code=''; RC.bank='gov';
   rcSheet(`<div class="lb" style="text-align:center;color:#8a7f72;margin:8px auto 0;max-width:320px">Загрузите <b>скриншот или PDF</b> квитанции — я найду код и дам ссылку на проверку.</div>
    <label class="gbtn" style="cursor:pointer">🖼 Выбрать из галереи или файлов<input type="file" accept="image/*,application/pdf" style="display:none" onchange="rcFile(this.files[0])"></label>
-   <div id="rcPaste" contenteditable="true" class="rcp" onpaste="rcPaste(event)" oninput="this.innerHTML=''">📋 Нажмите сюда и вставьте скопированную картинку</div>
+   <div id="rcPaste" contenteditable="true" class="rcp" onpaste="rcPaste(event)" ondrop="event.preventDefault()" oninput="this.innerHTML=''">📋 Нажмите сюда и вставьте скопированную картинку</div>
    <div id="rcOut"></div>
    <button class="rcm" onclick="rcShow('')">✍️ Ввести код вручную</button>`);
   $('#dim').classList.add('on'); $('#sheet').classList.add('on'); hap('medium') }
@@ -319,7 +325,7 @@ async function rcFile(f){ if(!f||RC.busy) return; RC.busy=true;
   try{ let text='';
     if(f.type==='application/pdf'||/\.pdf$/i.test(f.name||'')){ rcStatus('⏳ Открываю PDF…');
       await loadJs('lib/pdf.min.js'); pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js';
-      const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
+      const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer()), isEvalSupported:false}).promise;
       for(let i=1;i<=Math.min(doc.numPages,2);i++){ const tc=await(await doc.getPage(i)).getTextContent(); text+=tc.items.map(x=>x.str).join(' ')+'\n' }
       if(!rcFind(text).code){ const pg=await doc.getPage(1), vp=pg.getViewport({scale:3}), cv=document.createElement('canvas'); cv.width=vp.width; cv.height=vp.height;
         await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise; text+='\n'+await rcOcr(cv) } }
@@ -349,8 +355,9 @@ function rcErr(c){ if(!c) return 'Впишите код квитанции'; if(
 function rcType(el){ const c=rcNorm(el.value); el.value=c; RC.code=c; const e=$('#rcErr'); if(e) e.textContent=c.length===19?rcErr(c):'' }
 async function rcGo(){ const c=rcNorm(RC.code), er=rcErr(c); if(er){ const e=$('#rcErr'); if(e) e.textContent='❌ '+er; toast(er); hap('heavy'); return }
   try{ await navigator.clipboard.writeText(c); toast('Код скопирован') }catch(e){}
-  const u=RC_URL[RC.bank]; if(tg&&tg.openLink) tg.openLink(u); else window.open(u) }
-const ncSug = sug => sug.map(e=>`<button class="${e===sh.nc.e?'on':''}" onclick="sh.nc.e='${e}';sh.nc.pick=true;$('#ncE').textContent='${e}';[...this.parentNode.children].forEach(b=>b.classList.remove('on'));this.classList.add('on')">${e}</button>`).join('');
+  const u=own(RC_URL,RC.bank)?RC_URL[RC.bank]:RC_URL.gov; if(tg&&tg.openLink) tg.openLink(u); else window.open(u) }
+const ncSug = sug => sug.map(e=>`<button class="${e===sh.nc.e?'on':''}" data-e="${esc(e)}" onclick="ncPick(this)">${esc(e)}</button>`).join('');
+function ncPick(b){ sh.nc.e=b.dataset.e; sh.nc.pick=true; $('#ncE').textContent=b.dataset.e; [...b.parentNode.children].forEach(x=>x.classList.remove('on')); b.classList.add('on') }
 function addCat(){ const n=(sh.nc.n||'').trim(); if(n.length<2){ toast('Название — хотя бы 2 буквы'); return }
   if(UCATS.some(c=>!c.del&&c.t===sh.mode&&c.n.toLowerCase()===n.toLowerCase())){ toast('Такая категория уже есть'); return }
   if(UCATS.length>=60){ toast('Максимум 60 категорий'); return }
@@ -363,18 +370,18 @@ const MONN=['январь','февраль','март','апрель','май','
 let AWQ=[];
 function awards(list){ AWQ=AWQ.concat(list); setTimeout(showAwards,300) }
 function showAwards(){ if(!AWQ.length||$('.aw')) return; if($('#splash')||T){ setTimeout(showAwards,800); return }
-  const L=AWQ; AWQ=[]; const tot=L.reduce((a,x)=>a+x.pts,0); if(!tot) return;
-  const row = x => x.kind==='day' ? ['🔥','За вход сегодня','Серия: '+x.streak+' '+plDays(x.streak)+' подряд']
+  const L=AWQ; AWQ=[]; const tot=L.reduce((a,x)=>a+N(x.pts),0); if(!tot) return;
+  const row = x => x.kind==='day' ? ['🔥','За вход сегодня','Серия: '+N(x.streak)+' '+plDays(N(x.streak))+' подряд']
     : x.kind==='api' ? ['🔑','За подключение Binance API','один раз — навсегда']
-    : x.kind==='turn' ? ['📈','Оборот за '+MONN[+x.key.slice(5,7)-1],'закуп больше '+fmt(x.level)+' ₴'] : ['🎁','Бонус от админа',esc(x.reason||'')];
+    : x.kind==='turn' ? ['📈','Оборот за '+(MONN[+String(x.key).slice(5,7)-1]||'месяц'),'закуп больше '+fmt(x.level)+' ₴'] : ['🎁','Бонус от админа',esc(x.reason||'')];
   document.body.insertAdjacentHTML('beforeend',`<div class="aw" onclick="hideAw()"><div class="in"><div class="big">+<span class="cnt" data-v="${tot}">0</span><small>${tot%10===1&&tot%100!==11?'очко':(tot%10>=2&&tot%10<=4&&(tot%100<10||tot%100>=20)?'очка':'очков')} в рейтинг 🏆</small></div>
-    ${L.map((x,i)=>{ const [ic,t,sub]=row(x); return `<div class="ln" style="animation-delay:${.35+i*.12}s"><i>${ic}</i><span>${t}${sub?`<small>${sub}</small>`:''}</span><b>+${x.pts}</b></div>` }).join('')}</div></div>`);
+    ${L.map((x,i)=>{ const [ic,t,sub]=row(x); return `<div class="ln" style="animation-delay:${.35+i*.12}s"><i>${ic}</i><span>${t}${sub?`<small>${sub}</small>`:''}</span><b>+${N(x.pts)}</b></div>` }).join('')}</div></div>`);
   const c=$('.aw .cnt'), t0=performance.now(); const f=t=>{ const k=Math.min(1,(t-t0)/900); c.textContent=Math.round(tot*(1-Math.pow(1-k,3))); if(k<1) requestAnimationFrame(f) }; setTimeout(()=>requestAnimationFrame(f),350);
   try{ tg.HapticFeedback.notificationOccurred('success') }catch(e){}
   RAT.at=0; clearTimeout(showAwards.t); showAwards.t=setTimeout(hideAw, 3800+L.length*500) }
 function hideAw(){ const a=$('.aw'); if(!a||a.classList.contains('out')) return; a.classList.add('out'); setTimeout(()=>{ a.remove(); if(AWQ.length) showAwards() },450) }
 
-let TXQ = store.get('txq', []);   // операции, которые ещё не дошли до бота (нет связи)
+let TXQ = (Array.isArray(store.get('txq', []))?store.get('txq', []):[]).filter(o=>o&&(o.op==='del'?Number.isSafeInteger(o.id):o.op==='put'&&okTx(o.t=fixTx(o.t))));   // операции, которые ещё не дошли до бота (нет связи)
 function qPush(o){ TXQ.push(o); store.set('txq',TXQ) }
 let FLUSH=null;
 function flushQ(){ if(!API||!BN.profile) return Promise.resolve(false); if(FLUSH) return FLUSH;
@@ -388,7 +395,7 @@ function flushQ(){ if(!API||!BN.profile) return Promise.resolve(false); if(FLUSH
   FLUSH.finally(()=>{ FLUSH=null }); return FLUSH }
 async function loadTx(){ if(!(await flushQ())) return;
   const j=await api('/api/tx'); const put={}, del={}; TXQ.forEach(o=>o.op==='put'?put[o.t.id]=o.t:del[o.id]=1);
-  TX=j.items.filter(t=>!del[t.id]&&!put[t.id]).concat(Object.values(put)); store.set('tx2',TX); if(!T&&!$('#splash')) render(true) }
+  TX=(Array.isArray(j.items)?j.items:[]).map(fixTx).filter(okTx).filter(t=>!del[t.id]&&!put[t.id]).concat(Object.values(put)); store.set('tx2',TX); if(!T&&!$('#splash')) render(true) }
 async function migrate(p){ // один раз: переносим то, что раньше хранилось только на телефоне
   const s={}, n=store.get('name');
   if(n&&(!p.name||store.get('nameDirty'))&&n!==p.name) s.name=n;
@@ -419,7 +426,7 @@ const topBar = () => `<div class="top"><button class="exit" onclick="exitApp()">
 function vHome(){
   const name = store.get('name');
   const hello = name
-    ? `<div data-t="hello" style="display:flex;align-items:center;gap:12px;margin-top:10px">${avatar(52)}<div><div style="font-size:13px;opacity:.6">Привет 👋</div><div style="font-size:22px;font-weight:800">${esc(name)}</div><div style="font-size:12px;opacity:.6">${esc(nickName)} · ${ME.pts} очков</div></div><div style="margin-left:auto;font-size:22px">🔔</div></div>`
+    ? `<div data-t="hello" style="display:flex;align-items:center;gap:12px;margin-top:10px">${avatar(52)}<div><div style="font-size:13px;opacity:.6">Привет 👋</div><div style="font-size:22px;font-weight:800">${esc(name)}</div><div style="font-size:12px;opacity:.6">${esc(nickName)} · ${fmt(ME.pts)} очков</div></div><div style="margin-left:auto;font-size:22px">🔔</div></div>`
     : `<div class="card lt" data-t="hello"><b style="font-size:16px">Как вас зовут?</b><div class="lb" style="margin-top:4px">Впишите настоящее имя: так приложение будет к вам обращаться</div>
        <div class="namebox"><input id="nameIn" maxlength="20" placeholder="Например, Станислав" autocomplete="off"><button onclick="saveName()">Сохранить</button></div><div class="err" id="nameErr"></div></div>`;
   let today={profit:0,turnover:0,orders:0}, week={profit:0,spread:0}, chart='', warn='', budget='';
@@ -490,7 +497,7 @@ function vP2P(){
       const today0=dayStart(Date.now());
       ords = c.list.filter(o=>p2pFilter==='Все'||(p2pFilter==='Покупка')===(o.side==='BUY')).map(o=>{ const b=o.side==='BUY', d=new Date(o.ts);
         const when = o.ts>=today0 ? hhmm(o.ts) : pad2(d.getDate())+'.'+pad2(d.getMonth()+1)+' '+hhmm(o.ts);
-        return `<div class="ord"><div class="oi ${b?'b':'s'}">${b?'↓':'↑'}</div><div><div class="ot">${b?'Покупка':'Продажа'} · ${fmt(o.total)} ₴</div><div class="os">${when} · курс ${rate(o.price)} ₴ · ${String(o.amount).replace('.',',')} USDT</div></div></div>` }).join('');
+        return `<div class="ord"><div class="oi ${b?'b':'s'}">${b?'↓':'↑'}</div><div><div class="ot">${b?'Покупка':'Продажа'} · ${fmt(o.total)} ₴</div><div class="os">${when} · курс ${rate(o.price)} ₴ · ${esc(String(N(o.amount)).replace('.',','))} USDT</div></div></div>` }).join('');
       if(c.list.length>=60) ords+=`<div class="lb" style="text-align:center;padding-top:8px">Показаны последние 60 ордеров</div>`;
     } else if(!err) loading=true;
   }
@@ -512,7 +519,7 @@ function vFin(){
   const list = Object.entries(groups).map(([d,ts])=>{ const sum=ts.filter(t=>!t.debt).reduce((s,t)=>s+uah(t),0);
     return `<div class="dh"><span>${d}</span><b>${sum>=0?'+':'−'}${fmt(Math.abs(sum))} ₴</b></div>`+ts.map(t=>{const c=catInfo(t.k);
       const sub=[t.debt?(t.a>0?'Мне должны':'Я должен')+(t.who?' · '+esc(t.who):''):'', t.n?esc(t.n):esc(t.src||''), t.nb&&!t.debt&&BN.connected?'вне бюджета':''].filter(Boolean).join(' · ');
-      return `<button class="tr" style="width:100%;text-align:left" onclick="openSheet(${t.id})"><div class="ti" style="background:${t.debt?'#E4DCCD':c[2]};color:${c[3]||'#353535'}">${t.debt?'🤝':esc(c[0])}</div><div style="flex:1;min-width:0"><b>${t.debt?'Долг':esc(c[1])}</b>${sub?`<small>${sub}</small>`:''}</div><div class="ta ${t.a<0?'m':''}">${t.a>0?'+':'−'}${money(Math.abs(t.a),t.cur||'UAH')}</div></button>`}).join('')}).join('');
+      return `<button class="tr" style="width:100%;text-align:left" onclick="openSheet(${N(t.id)})"><div class="ti" style="background:${t.debt?'#E4DCCD':c[2]};color:${c[3]||'#353535'}">${t.debt?'🤝':esc(c[0])}</div><div style="flex:1;min-width:0"><b>${t.debt?'Долг':esc(c[1])}</b>${sub?`<small>${sub}</small>`:''}</div><div class="ta ${t.a<0?'m':''}">${t.a>0?'+':'−'}${money(Math.abs(t.a),t.cur||'UAH')}</div></button>`}).join('')}).join('');
   return `${topBar()}<h1 class="ttl">Финансы</h1>
   <div data-t="total" style="text-align:center;margin-top:8px"><span style="font-size:14px;opacity:.6">Итог за этот месяц</span><div style="font-size:46px;font-weight:800;letter-spacing:-1px;margin-top:4px">${inc-exp<0?"−":""}${fmt(Math.abs(inc-exp))} ₴</div>
   <div style="display:flex;justify-content:center;gap:22px;font-weight:700;font-size:17px"><span>▲ ${fmt(inc)} ₴</span><span style="color:var(--T)">▼ ${fmt(exp)} ₴</span></div></div>
@@ -526,7 +533,7 @@ function vRat(){
   const nm = e => esc(e.me?(store.get('name')||e.nick):e.nick)+(hidE(e)?'<span class="hid">🙈 скрыт</span>':'');
   const pod = [2,1,3].map(k=>{ const e=top[k-1], h=({1:118,2:88,3:70})[k];
     return `<div class="pc">${k===1?'<div style="font-size:20px">👑</div>':'<div style="height:24px"></div>'}${e?(hidE(e)?`<div style="opacity:.55;filter:grayscale(.6)">${lav(e,k===1?58:48,'#353535')}</div>`:lav(e,k===1?58:48,k===1?'var(--P)':'')):`<div class="av" style="width:${k===1?58:48}px;height:${k===1?58:48}px;font-size:20px;background:#efe8da;color:#b9ad9a">?</div>`}<div class="pn"${e?'':' style="opacity:.5"'}>${e?esc(e.me?(store.get('name')||e.nick):e.nick):'свободно'}</div><div class="pp">${e&&hidE(e)?'🙈 ':''}${e?fmt(e.pts):0} очк.</div><div class="pod" style="height:${h}px;background:${k===1?'var(--P)':'var(--G)'};color:${k===1?'var(--G)':'var(--C)'};animation-delay:${k*.12}s">${k}</div></div>` }).join('');
-  const list = top.slice(3).map(e=>`<div class="lr${hidE(e)?' glass':''}"${e.me&&!hidE(e)?' style="background:var(--P);border-color:var(--P)"':''}><div class="pl">${e.place}</div>${lav(e,40,e.me?'#353535':'')}<div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b>${nm(e)}</b></div><div class="pts">${fmt(e.pts)}<small>очков</small></div></div>`).join('');
+  const list = top.slice(3).map(e=>`<div class="lr${hidE(e)?' glass':''}"${e.me&&!hidE(e)?' style="background:var(--P);border-color:var(--P)"':''}><div class="pl">${esc(e.place)}</div>${lav(e,40,e.me?'#353535':'')}<div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b>${nm(e)}</b></div><div class="pts">${fmt(e.pts)}<small>очков</small></div></div>`).join('');
   const info = !R ? (RAT.err&&!RAT.p ? `<div class="card lt" style="text-align:center;padding:18px 16px"><b>Нет связи с ботом</b><div class="lb" style="margin-top:4px">${esc(RAT.err)}</div><button class="gbtn" onclick="loadRat(true);render(true)">Повторить</button></div>`
       : `<div class="card lt" style="text-align:center;padding:18px 16px"><span class="lb">${API?'Загружаю рейтинг…':'Откройте приложение кнопкой «Открыть» в чате бота'}</span></div>`)
     : top.length<2 ? `<div class="card lt" style="text-align:center;padding:18px 16px"><span class="lb">Участников пока мало — рейтинг заполнится, когда в боте появятся другие игроки</span></div>` : '';
@@ -535,13 +542,13 @@ function vRat(){
   <div class="podw" data-t="podium">${pod}</div>
   ${R&&R.admin?`<div class="lb" style="margin:10px 4px 0;font-size:12px">👁 Вы админ: видите всех, скрытые — тёмные с пометкой «🙈 скрыт»</div>`:''}
   <div data-t="list">${list}</div>${info}<div style="height:${me?90:20}px"></div>
-  ${me?`<div class="mine"><div class="in${store.get('showRating',true)?'':' glass'}" data-t="mine"><div class="pl">${me.place}</div>${avatar(40,store.get('showRating',true)?'#353535':'#CCBAAA')}<div style="min-width:0"><b>Вы · ${esc(store.get('name')||nickName)}</b><small>${store.get('showRating',true)?'место '+me.place+' из '+R.total:'🙈 вас видите только вы'}</small></div><div class="pts">${fmt(me.pts)}<small>очков</small></div></div></div>`:''}`;
+  ${me?`<div class="mine"><div class="in${store.get('showRating',true)?'':' glass'}" data-t="mine"><div class="pl">${esc(me.place)}</div>${avatar(40,store.get('showRating',true)?'#353535':'#CCBAAA')}<div style="min-width:0"><b>Вы · ${esc(store.get('name')||nickName)}</b><small>${store.get('showRating',true)?'место '+esc(me.place)+' из '+esc(R.total):'🙈 вас видите только вы'}</small></div><div class="pts">${fmt(me.pts)}<small>очков</small></div></div></div>`:''}`;
 }
 function vPro(){
   const sw = (k,d) => `<span class="sw ${store.get(k,d)?'on':''}"><i></i></span>`;
   return `${topBar()}<h1 class="ttl">Профиль</h1>
   <div class="card" data-t="pcard" style="display:flex;align-items:center;gap:14px">${avatar(64)}<div style="min-width:0"><div style="font-size:20px;font-weight:800">${esc(store.get('name')||U.first_name||'')}</div><div class="lb">${esc(nickName)}</div>
-  <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><span class="ch pk">🏆 #${ME.place} · ${fmt(ME.pts)} очк.</span><span class="ch">🔥 ${ME.streak} ${plDays(ME.streak)}</span></div></div></div>
+  <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><span class="ch pk">🏆 #${esc(ME.place)} · ${fmt(ME.pts)} очк.</span><span class="ch">🔥 ${N(ME.streak)} ${plDays(N(ME.streak))}</span></div></div></div>
   <div class="gt">Binance</div><div class="grp" data-t="bin">${BN.offline?`<button class="it" onclick="retryMe()"><span class="ie">📡</span><span><b>Нет связи с ботом</b><small>нажмите, чтобы повторить</small></span><span class="ir">›</span></button>`:BN.connected?`<button class="it" onclick="discBn()"><span class="ie">✅</span><span><b>Binance подключён</b><small>только чтение · зашифрован${BN.last_sync?' · обновлено '+hhmm(BN.last_sync*1000):''}</small></span><span class="ir">›</span></button><button class="it" onclick="resync()"><span class="ie">🔄</span><span><b>Пересчитать заново</b><small>история с ${BN.track_from?new Date(BN.track_from).toLocaleDateString('ru-RU',{day:'numeric',month:'short'})+', '+hhmm(BN.track_from):'начала'} · загрузить заново</small></span><span class="ir">›</span></button>`
      :`<button class="it" onclick="openBinance()"><span class="ie">🔑</span><span><b>Подключить API-ключ</b><small>только чтение · безопасно</small></span><span class="ir">›</span></button>`}</div>
   <div class="gt">Настройки</div><div class="grp" data-t="set">
@@ -564,18 +571,18 @@ function loadAdm(force){ if(!BN.admin||ADM.p||(!force&&ADM.at&&Date.now()-ADM.at
   Promise.all([api('/api/admin/stats'), api('/api/admin/users?q='+encodeURIComponent(ADM.q))]).then(([a,b])=>{ ADM.st=a; ADM.users=b.users })
     .catch(e=>toast(e.message)).finally(()=>{ ADM.p=0; ADM.at=Date.now(); if(tab==='adm'&&!T) render(true) }) }
 const ago = d => { if(!d) return 'не заходил'; const t=new Date(); t.setHours(0,0,0,0); const x=new Date(d+'T00:00'); const n=Math.round((t-x)/864e5); return n<=0?'сегодня':n===1?'вчера':n+' '+plDays(n)+' назад' };
-const uRow = u => `<button class="ur${u.banned?' ban':''}" onclick="openUser(${u.id})"><div class="av" style="width:40px;height:40px;font-size:16px">${esc((u.nick.replace('@','')||'?')[0].toUpperCase())}</div><div style="min-width:0;flex:1;overflow:hidden"><b style="font-size:14px">${esc(u.nick)}</b>${u.binance?'<span class="tg">🔑</span>':''}${u.hidden?'<span class="tg">🙈</span>':''}${u.banned?'<span class="tg">🚫</span>':''}<small>${u.name?esc(u.name)+' · ':''}вход ${ago(u.last_visit)}</small></div><div class="pts">${fmt(u.pts)}<small>очков</small></div></button>`;
+const uRow = u => `<button class="ur${u.banned?' ban':''}" onclick="openUser(${N(u.id)})"><div class="av" style="width:40px;height:40px;font-size:16px">${esc((u.nick.replace('@','')||'?')[0].toUpperCase())}</div><div style="min-width:0;flex:1;overflow:hidden"><b style="font-size:14px">${esc(u.nick)}</b>${u.binance?'<span class="tg">🔑</span>':''}${u.hidden?'<span class="tg">🙈</span>':''}${u.banned?'<span class="tg">🚫</span>':''}<small>${u.name?esc(u.name)+' · ':''}вход ${ago(u.last_visit)}</small></div><div class="pts">${fmt(u.pts)}<small>очков</small></div></button>`;
 function admSearch(v){ ADM.q=v; clearTimeout(admSearch.t); admSearch.t=setTimeout(()=>api('/api/admin/users?q='+encodeURIComponent(v)).then(j=>{ ADM.users=j.users; const el=$('#admU'); if(el) el.innerHTML=j.users.map(uRow).join('')||'<div class="lb" style="text-align:center;margin-top:10px;color:#8a7f72">Никого не нашёл</div>' }).catch(e=>toast(e.message)),300) }
 function vAdm(){ loadAdm(); const S=ADM.st;
   if(!S) return `${topBar()}<h1 class="ttl">Админ панель</h1><div class="card lt" style="text-align:center;padding:22px"><span class="lb">Загружаю…</span></div>`;
   const mx=Math.max(1,...S.active.map(d=>d.n)), wd=['вс','пн','вт','ср','чт','пт','сб'], c=S.cast;
   return `${topBar()}<h1 class="ttl">Админ панель</h1><div class="adm">
   <div class="card" data-t="ast"><div class="lb">Пользователи</div><div class="sg"><div><b>${fmt(S.total)}</b><small>всего</small></div><div><b>+${fmt(S.new_day)}</b><small>новых за день</small></div><div><b>+${fmt(S.new_week)}</b><small>за неделю</small></div><div><b>${fmt(S.active[6].n)}</b><small>зашли сегодня</small></div><div><b>${fmt(S.binance)}</b><small>с Binance</small></div><div><b>${fmt(S.banned)}</b><small>в бане</small></div></div>
-   <div class="lb" style="margin-top:14px">Заходы за 7 дней</div><div class="bars">${S.active.map(d=>`<div>${d.n}<i style="height:${Math.round(d.n/mx*48)}px"></i>${wd[new Date(d.day+'T00:00').getDay()]}</div>`).join('')}</div></div>
+   <div class="lb" style="margin-top:14px">Заходы за 7 дней</div><div class="bars">${S.active.map(d=>`<div>${N(d.n)}<i style="height:${Math.round(N(d.n)/mx*48)}px"></i>${wd[new Date(d.day+'T00:00').getDay()]}</div>`).join('')}</div></div>
   <div class="gt">Техработы</div><div class="grp"><button class="it" onclick="admMaint(!ADM.st.maint.on)"><span class="ie">🔧</span><span><b>Закрыть бота на техработы</b><small>${S.maint.on?'бот закрыт для всех, кроме вас':'бот работает для всех'}</small></span><span class="sw ${S.maint.on?'on':''}"><i></i></span></button></div>
    <input class="fld" id="mtT" maxlength="300" value="${esc(S.maint.text)}" placeholder="Текст для пользователей">
   <div class="gt">Рассылка всем</div><textarea class="fld" id="bcT" maxlength="3500" placeholder="Сообщение придёт всем пользователям от бота"></textarea>
-   <button class="gbtn" onclick="admCast()">📣 Отправить всем</button>${c&&c.total?`<div class="lb" style="text-align:center;margin-top:6px;color:#8a7f72">${c.running?'⏳ Отправляю… ':'Последняя рассылка: '}${c.sent} из ${c.total}${c.failed?' · не дошло '+c.failed:''}</div>`:''}
+   <button class="gbtn" onclick="admCast()">📣 Отправить всем</button>${c&&c.total?`<div class="lb" style="text-align:center;margin-top:6px;color:#8a7f72">${c.running?'⏳ Отправляю… ':'Последняя рассылка: '}${N(c.sent)} из ${N(c.total)}${c.failed?' · не дошло '+N(c.failed):''}</div>`:''}
   <div class="gt">Пользователи</div><input class="fld" placeholder="🔎 Поиск по нику, имени или ID" value="${esc(ADM.q)}" oninput="admSearch(this.value)">
   <div id="admU">${(ADM.users||[]).map(uRow).join('')}</div><div style="height:20px"></div></div>`;
 }
@@ -585,11 +592,11 @@ function admCast(){ const t=$('#bcT').value.trim(); if(t.length<2){ toast('На�
   const go=()=>api('/api/admin/broadcast',{text:t}).then(j=>{ ADM.st.cast=j.cast; $('#bcT').value=''; toast('📣 Рассылка пошла: '+j.cast.total+' получателей'); setTimeout(()=>{ ADM.at=0; loadAdm(true) },4000) }).catch(e=>toast(e.message));
   if(tg&&tg.showConfirm) tg.showConfirm('Отправить это сообщение всем пользователям?',ok=>ok&&go()); else go() }
 function openUser(id){ const u=(ADM.users||[]).find(x=>x.id===id); if(!u) return;
-  $('#sheetIn').innerHTML=`<div class="grab"></div><div style="display:flex;align-items:center;gap:12px"><div class="av" style="width:52px;height:52px;font-size:20px">${esc((u.nick.replace('@','')||'?')[0].toUpperCase())}</div><div style="min-width:0"><b style="font-size:18px">${esc(u.nick)}</b><div class="lb" style="color:#8a7f72">${u.name?esc(u.name)+' · ':''}ID ${u.id}</div></div><button class="rb2" style="margin-left:auto" onclick="closeSheet()">✕</button></div>
-   <div class="grp" style="margin-top:12px"><div class="it"><span class="ie">🏆</span><b>${fmt(u.pts)} очков</b><small style="margin-left:auto">🔥 ${u.streak} ${plDays(u.streak)}</small></div><div class="it"><span class="ie">📅</span><span><b>Последний вход: ${ago(u.last_visit)}</b><small>в боте с ${new Date(u.created*1000).toLocaleDateString('ru-RU',{day:'numeric',month:'long'})}</small></span></div><div class="it"><span class="ie">🔑</span><b>${u.binance?'Binance подключён':'Binance не подключён'}</b></div>${u.hidden?'<div class="it"><span class="ie">🙈</span><b>Скрыт в рейтинге</b></div>':''}</div>
-   <div class="gt">Очки в рейтинге</div><div class="fl2"><input class="fld" id="apP" inputmode="numeric" placeholder="+50 или −20"><input class="fld" id="apR" maxlength="60" placeholder="За что"></div><button class="gbtn" onclick="admPts(${u.id})">Изменить очки</button>
-   <div class="gt">Доступ</div>${u.banned?`<div class="lb" style="color:#8a7f72">В бане${u.reason?': '+esc(u.reason):''}</div><button class="gbtn" style="background:var(--P);color:var(--G)" onclick="admBan(${u.id},false)">✅ Разбанить</button>`
-     :`<input class="fld" id="abR" maxlength="200" placeholder="Причина бана (увидит пользователь)"><button class="gbtn" style="background:var(--T)" onclick="admBan(${u.id},true)">🚫 Забанить</button>`}<div style="height:10px"></div>`;
+  $('#sheetIn').innerHTML=`<div class="grab"></div><div style="display:flex;align-items:center;gap:12px"><div class="av" style="width:52px;height:52px;font-size:20px">${esc((u.nick.replace('@','')||'?')[0].toUpperCase())}</div><div style="min-width:0"><b style="font-size:18px">${esc(u.nick)}</b><div class="lb" style="color:#8a7f72">${u.name?esc(u.name)+' · ':''}ID ${N(u.id)}</div></div><button class="rb2" style="margin-left:auto" onclick="closeSheet()">✕</button></div>
+   <div class="grp" style="margin-top:12px"><div class="it"><span class="ie">🏆</span><b>${fmt(u.pts)} очков</b><small style="margin-left:auto">🔥 ${N(u.streak)} ${plDays(N(u.streak))}</small></div><div class="it"><span class="ie">📅</span><span><b>Последний вход: ${ago(u.last_visit)}</b><small>в боте с ${new Date(u.created*1000).toLocaleDateString('ru-RU',{day:'numeric',month:'long'})}</small></span></div><div class="it"><span class="ie">🔑</span><b>${u.binance?'Binance подключён':'Binance не подключён'}</b></div>${u.hidden?'<div class="it"><span class="ie">🙈</span><b>Скрыт в рейтинге</b></div>':''}</div>
+   <div class="gt">Очки в рейтинге</div><div class="fl2"><input class="fld" id="apP" inputmode="numeric" placeholder="+50 или −20"><input class="fld" id="apR" maxlength="60" placeholder="За что"></div><button class="gbtn" onclick="admPts(${N(u.id)})">Изменить очки</button>
+   <div class="gt">Доступ</div>${u.banned?`<div class="lb" style="color:#8a7f72">В бане${u.reason?': '+esc(u.reason):''}</div><button class="gbtn" style="background:var(--P);color:var(--G)" onclick="admBan(${N(u.id)},false)">✅ Разбанить</button>`
+     :`<input class="fld" id="abR" maxlength="200" placeholder="Причина бана (увидит пользователь)"><button class="gbtn" style="background:var(--T)" onclick="admBan(${N(u.id)},true)">🚫 Забанить</button>`}<div style="height:10px"></div>`;
   $('#dim').classList.add('on'); $('#sheet').classList.add('on'); hap('medium') }
 function admPts(id){ const v=($('#apP').value||'').replace(/[−–]/g,'-').replace(/\s/g,''); const n=parseInt(v,10); if(!n){ toast('Впишите число, например 50 или −20'); return }
   api('/api/admin/points',{id,pts:n,reason:$('#apR').value}).then(()=>{ closeSheet(); toast((n>0?'+':'')+n+' очков ✓'); RAT.at=0; loadAdm(true) }).catch(e=>toast(e.message)) }
@@ -605,11 +612,15 @@ function openSheet(id){ const t=id?TX.find(x=>x.id===id):null;
   drawSheet(); $('#dim').classList.add('on'); $('#sheet').classList.add('on'); hap('medium') }
 function closeSheet(){ $('#dim').classList.remove('on'); $('#sheet').classList.remove('on') }
 function calc(e){ const x=e.replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-').replace(/,/g,'.').replace(/[^0-9.+\-*/]/g,'').replace(/[+\-*/.]+$/,'');
-  if(!x) return 0; try{ const v=Function('"use strict";return ('+x+')')(); return isFinite(v)?Math.max(0,Math.round(v*100)/100):0 }catch(_){ return 0 } }
+  if(!x) return 0; const t=x.match(/\d*\.\d+|\d+\.?|[+\-*/]/g)||[]; if(t.join('')!==x) return 0; let i=0;
+  const num=()=>{ let s=1; while(t[i]==='-'||t[i]==='+'){ if(t[i]==='-') s=-s; i++ } return s*parseFloat(t[i++]) };
+  const term=()=>{ let v=num(); while(t[i]==='*'||t[i]==='/'){ const o=t[i++], r=num(); v=o==='*'?v*r:v/r } return v };
+  let v=term(); while(t[i]==='+'||t[i]==='-'){ const o=t[i++], r=term(); v=o==='+'?v+r:v-r }
+  return i===t.length&&isFinite(v)?Math.max(0,Math.round(v*100)/100):0 }
 const shAmt = () => /[+−×÷]/.test(sh.expr.slice(1)) ? sh.expr.replace(/,/g,',') : (sh.expr==='0'?'0':sh.expr);
 function drawSheet(){
   const cats = ['none', ...UCATS.filter(c=>!c.del&&c.t===sh.mode).map(c=>c.id)];
-  if(!cats.includes(sh.cat)){ if(sh.id&&sh.cat&&(CAT[sh.cat]||UCATS.some(c=>c.id===sh.cat))&&sh.mode===sh.m0) cats.splice(1,0,sh.cat); else sh.cat='none' }
+  if(!cats.includes(sh.cat)){ if(sh.id&&sh.cat&&(own(CAT,sh.cat)||UCATS.some(c=>c.id===sh.cat))&&sh.mode===sh.m0) cats.splice(1,0,sh.cat); else sh.cat='none' }
   const isExpr=/[+−×÷]/.test(sh.expr.slice(1));
   $('#sheetIn').innerHTML = `<div class="grab"></div>
   <div style="display:flex;justify-content:space-between;align-items:center;position:relative">
@@ -625,7 +636,7 @@ function drawSheet(){
   ${sh.debt?`<input class="note" placeholder="${sh.mode==='exp'?'Кому я должен':'Кто мне должен'}" maxlength="30" value="${esc(sh.who)}" oninput="sh.who=this.value">`:''}
   <input class="note" placeholder="Заметка" maxlength="60" value="${esc(sh.note)}" oninput="sh.note=this.value">
   ${!sh.debt&&BN.connected?`<button class="bud ${sh.bud?'on':''}" onclick="sh.bud=!sh.bud;drawSheet()"><span class="bx">${sh.bud?'✓':''}</span><span>${sh.mode==='inc'?'Добавить в бюджет для прокрута':'Списать из бюджета для прокрута'}<small>${sh.bud?'Сумма '+(sh.mode==='inc'?'прибавится к':'вычтется из')+' «Бюджет сейчас»':'Бюджет для прокрута не изменится'}</small></span></button>`:''}
-  ${sh.debt?'':sh.nc?`<div class="ncat"><div class="nr"><div class="ne" id="ncE" style="background:${CPAL[UCATS.length%CPAL.length]}">${sh.nc.e}</div><input id="ncN" maxlength="20" placeholder="Название, например «Такси»" value="${esc(sh.nc.n)}" oninput="ncType(this.value)" autocomplete="off"></div>
+  ${sh.debt?'':sh.nc?`<div class="ncat"><div class="nr"><div class="ne" id="ncE" style="background:${CPAL[UCATS.length%CPAL.length]}">${esc(sh.nc.e)}</div><input id="ncN" maxlength="20" placeholder="Название, например «Такси»" value="${esc(sh.nc.n)}" oninput="ncType(this.value)" autocomplete="off"></div>
      <div class="es" id="ncS"></div><div class="ai" id="ncAi"></div>
      <div class="bt"><button style="background:#efe8da" onclick="sh.nc=null;drawSheet()">Отмена</button><button style="background:var(--G);color:var(--C)" onclick="addCat()">Добавить</button></div></div>`
    :`<div class="cats" style="margin-top:8px">${cats.map(k=>{ const c=catInfo(k); return `<button class="cat ${k===sh.cat?'on':''}" style="background:${c[2]};color:${c[3]||'#353535'}" onclick="sh.cat='${k}';drawSheet()">${esc(c[0])}${k===sh.cat&&/^u\d/.test(k)?`<span class="x" onclick="event.stopPropagation();delCat('${k}')">×</span>`:''}</button>` }).join('')}<button class="cat add" onclick="newCat()">＋</button></div>
