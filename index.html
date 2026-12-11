@@ -336,11 +336,17 @@ async function rcOcr(cv){ rcStatus('⏳ Загружаю распознаван�
 function rcShow(code, auto){ RC.code=code; const o=$('#rcOut'); if(!o) return;
   o.innerHTML=(auto?(code?`<div class="rcs ok">✅ Код найден${RC.bank==='privat'?' · ПриватБанк':''}. Сверьте его с чеком.</div>`
       :`<div class="rcs">❌ Код не найден. Загрузите скриншот чека целиком и крупнее или PDF — либо впишите код сам.</div>`):'')+
-   `<input class="fld rcc" id="rcCode" value="${esc(code)}" placeholder="XXXX-XXXX-XXXX-XXXX" autocapitalize="characters" autocomplete="off" oninput="RC.code=this.value.trim().toUpperCase()">
+   `<input class="fld rcc" id="rcCode" value="${esc(code)}" placeholder="XXXX-XXXX-XXXX-XXXX" autocapitalize="characters" autocomplete="off" maxlength="24" oninput="rcType(this)">
+    <div id="rcErr" class="lb" style="color:var(--T);text-align:center;min-height:16px;margin-top:4px"></div>
     <div class="rcb"><button class="${RC.bank==='gov'?'on':''}" onclick="RC.bank='gov';rcShow(RC.code)">check.gov.ua</button><button class="${RC.bank==='privat'?'on':''}" onclick="RC.bank='privat';rcShow(RC.code)">ПриватБанк</button></div>
     <button class="gbtn" onclick="rcGo()">✅ Проверить на ${RC.bank==='privat'?'сайте ПриватБанка':'check.gov.ua'}</button>
     <div class="lb" style="font-size:12px;margin-top:8px;text-align:center">Код скопируется сам — на сайте просто вставьте его.<br>⚠️ Даже настоящий чек не гарантия: проверьте, что деньги реально пришли на карту.</div>` }
-async function rcGo(){ const c=(RC.code||'').trim(); if(!c){ toast('Впишите код квитанции'); return }
+// Код квитанции: ровно 16 знаков XXXX-XXXX-XXXX-XXXX, латиница+цифры, обязательно есть буквы (16 цифр = номер карты) (11.12)
+function rcNorm(v){ const r=latin(String(v||'')).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,16); return r.match(/.{1,4}/g)?.join('-')||'' }
+function rcErr(c){ if(!c) return 'Впишите код квитанции'; if(!/^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/.test(c)) return 'Код — 16 знаков, как на чеке: XXXX-XXXX-XXXX-XXXX';
+  if(!/[A-Z]/.test(c)) return 'Это похоже на номер карты, а не на код квитанции'; return '' }
+function rcType(el){ const c=rcNorm(el.value); el.value=c; RC.code=c; const e=$('#rcErr'); if(e) e.textContent=c.length===19?rcErr(c):'' }
+async function rcGo(){ const c=rcNorm(RC.code), er=rcErr(c); if(er){ const e=$('#rcErr'); if(e) e.textContent='❌ '+er; toast(er); hap('heavy'); return }
   try{ await navigator.clipboard.writeText(c); toast('Код скопирован') }catch(e){}
   const u=RC_URL[RC.bank]; if(tg&&tg.openLink) tg.openLink(u); else window.open(u) }
 const ncSug = sug => sug.map(e=>`<button class="${e===sh.nc.e?'on':''}" onclick="sh.nc.e='${e}';sh.nc.pick=true;$('#ncE').textContent='${e}';[...this.parentNode.children].forEach(b=>b.classList.remove('on'));this.classList.add('on')">${e}</button>`).join('');
