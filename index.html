@@ -78,6 +78,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .aw .ln{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px;animation:awLn .5s both}.aw .ln i{font-style:normal;width:30px;height:30px;border-radius:10px;background:#4a4a4a;display:flex;align-items:center;justify-content:center;flex:none}
 .aw .ln b{margin-left:auto;color:var(--P);white-space:nowrap}.aw .ln small{display:block;color:var(--B);font-size:12px}
 @keyframes awLn{from{transform:translateX(-14px);opacity:0}}
+.aw.neg .in{border-color:#E07A6A}.aw.neg .big,.aw.neg .ln b{color:#E07A6A}.aw.neg .sp{display:none}
 .aw .in>*:not(.sp){position:relative;z-index:1}.aw .sp{position:absolute;z-index:0;font-size:14px;opacity:.8;animation:awSp 1.4s ease-out both;pointer-events:none}
 @keyframes awSp{from{transform:translate(0,0) scale(.4);opacity:1}to{transform:translate(var(--x),var(--y)) scale(1);opacity:0}}
 .note{width:100%;background:#fff;border:1px solid #e6ddcc;border-radius:16px;padding:12px;margin-top:8px;font-size:14px;font-family:inherit}
@@ -374,14 +375,15 @@ const MONN=['январь','февраль','март','апрель','май','
 let AWQ=[];
 function awards(list){ AWQ=AWQ.concat(list); setTimeout(showAwards,300) }
 function showAwards(){ if(!AWQ.length||$('.aw')) return; if($('#splash')||T){ setTimeout(showAwards,800); return }
-  const L=AWQ; AWQ=[]; const tot=L.reduce((a,x)=>a+N(x.pts),0); if(!tot) return;
+  let L=AWQ.filter(x=>N(x.pts)>0); const NEG=AWQ.filter(x=>N(x.pts)<0); AWQ=[]; if(L.length) AWQ=NEG; else L=NEG; /* снятие очков — отдельной рамкой после бонусов */
+  const tot=L.reduce((a,x)=>a+N(x.pts),0); if(!tot) return; const neg=tot<0, at=Math.abs(tot), sgn=neg?'−':'+';
   const row = x => x.kind==='day' ? ['🔥','За вход сегодня','Серия: '+N(x.streak)+' '+plDays(N(x.streak))+' подряд']
     : x.kind==='api' ? ['🔑','За подключение Binance API','один раз — навсегда']
-    : x.kind==='turn' ? ['📈','Оборот за '+(MONN[+String(x.key).slice(5,7)-1]||'месяц'),'закуп больше '+fmt(x.level)+' ₴'] : ['🎁','Бонус от админа',esc(x.reason||'')];
-  document.body.insertAdjacentHTML('beforeend',`<div class="aw" onclick="hideAw()"><div class="in"><div class="big">+<span class="cnt" data-v="${tot}">0</span><small>${tot%10===1&&tot%100!==11?'очко':(tot%10>=2&&tot%10<=4&&(tot%100<10||tot%100>=20)?'очка':'очков')} в рейтинг 🏆</small></div>
-    ${L.map((x,i)=>{ const [ic,t,sub]=row(x); return `<div class="ln" style="animation-delay:${.35+i*.12}s"><i>${ic}</i><span>${t}${sub?`<small>${sub}</small>`:''}</span><b>+${N(x.pts)}</b></div>` }).join('')}</div></div>`);
-  const c=$('.aw .cnt'), t0=performance.now(); const f=t=>{ const k=Math.min(1,(t-t0)/900); c.textContent=Math.round(tot*(1-Math.pow(1-k,3))); if(k<1) requestAnimationFrame(f) }; setTimeout(()=>requestAnimationFrame(f),350);
-  try{ tg.HapticFeedback.notificationOccurred('success') }catch(e){}
+    : x.kind==='turn' ? ['📈','Оборот за '+(MONN[+String(x.key).slice(5,7)-1]||'месяц'),'закуп больше '+fmt(x.level)+' ₴'] : N(x.pts)<0 ? ['⚠️','Админ снял очки',esc(x.reason||'')] : ['🎁','Бонус от админа',esc(x.reason||'')];
+  document.body.insertAdjacentHTML('beforeend',`<div class="aw${neg?' neg':''}" onclick="hideAw()"><div class="in"><div class="big"><span>${sgn}<span class="cnt" data-v="${at}">0</span></span><small>${at%10===1&&at%100!==11?'очко':(at%10>=2&&at%10<=4&&(at%100<10||at%100>=20)?'очка':'очков')} ${neg?'снято из рейтинга':'в рейтинг 🏆'}</small></div>
+    ${L.map((x,i)=>{ const [ic,t,sub]=row(x); return `<div class="ln" style="animation-delay:${.35+i*.12}s"><i>${ic}</i><span>${t}${sub?`<small>${sub}</small>`:''}</span><b>${N(x.pts)<0?'−'+Math.abs(N(x.pts)):'+'+N(x.pts)}</b></div>` }).join('')}</div></div>`);
+  const c=$('.aw .cnt'), t0=performance.now(); const f=t=>{ const k=Math.min(1,(t-t0)/900); c.textContent=Math.round(at*(1-Math.pow(1-k,3))); if(k<1) requestAnimationFrame(f) }; setTimeout(()=>requestAnimationFrame(f),350);
+  try{ tg.HapticFeedback.notificationOccurred(neg?'warning':'success') }catch(e){}
   RAT.at=0; clearTimeout(showAwards.t); showAwards.t=setTimeout(hideAw, 3800+L.length*500) }
 function hideAw(){ const a=$('.aw'); if(!a||a.classList.contains('out')) return; a.classList.add('out'); setTimeout(()=>{ a.remove(); if(AWQ.length) showAwards() },450) }
 
