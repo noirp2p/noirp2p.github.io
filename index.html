@@ -37,6 +37,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .pm{display:flex;gap:2px;background:rgba(249,245,233,.1);border-radius:10px;padding:2px}.pm button{font-size:11px;padding:4px 9px;border-radius:8px;color:#CCBAAA}.pm .on{background:#F9F5E9;color:#353535;font-weight:700}
 .seg{display:flex;gap:4px;background:#efe8da;border-radius:12px;padding:3px}.seg button{font-size:12px;padding:6px 10px;border-radius:9px;opacity:.6}.seg .on{background:#fff;font-weight:700;opacity:1}
 .ord{display:flex;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid #f0ebe0}.ord:last-child{border:0}
+.ord{width:100%;text-align:left;color:inherit}.ord.ox .ot,.ord.ox .os{text-decoration:line-through;opacity:.5}.otg{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;background:#efe8da;border-radius:8px;padding:2px 7px;text-decoration:none!important;vertical-align:1px}.och{margin-left:auto;opacity:.3;font-size:22px}
+.ofl label{display:block;font-size:12px;opacity:.6;margin:10px 4px -4px}.ofl .seg{margin-top:4px}.ofl .seg button{flex:1;font-size:14px;padding:9px}
 .oi{width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;flex:none}.oi.s{background:var(--G);color:var(--P)}.oi.b{background:#efe8da}
 .ot{font-weight:700;font-size:14px}.os{font-size:12px;color:#8a7f72;margin-top:2px}
 .tr{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid var(--L);border-radius:18px;padding:10px 14px;margin-top:6px}
@@ -503,7 +505,9 @@ function vP2P(){
       const today0=dayStart(Date.now());
       ords = c.list.filter(o=>p2pFilter==='Все'||(p2pFilter==='Покупка')===(o.side==='BUY')).map(o=>{ const b=o.side==='BUY', d=new Date(o.ts);
         const when = o.ts>=today0 ? hhmm(o.ts) : pad2(d.getDate())+'.'+pad2(d.getMonth()+1)+' '+hhmm(o.ts);
-        return `<div class="ord"><div class="oi ${b?'b':'s'}">${b?'↓':'↑'}</div><div><div class="ot">${b?'Покупка':'Продажа'} · ${fmt(o.total)} ₴</div><div class="os">${when} · курс ${rate(o.price)} ₴ · ${esc(String(N(o.amount)).replace('.',','))} USDT</div></div></div>` }).join('');
+        const no=String(o.no||''); if(no) ORD[no]=o; const tag=o.excl?'<span class="otg">не в прибыли</span>':o.ed?'<span class="otg">✎ изменён</span>':'';
+        const inner=`<div class="oi ${b?'b':'s'}">${b?'↓':'↑'}</div><div style="min-width:0;flex:1"><div class="ot">${b?'Покупка':'Продажа'} · ${fmt(o.total)} ₴${tag}</div><div class="os">${when} · курс ${rate(o.price)} ₴ · ${esc(String(N(o.amount)).replace('.',','))} USDT</div></div>`;
+        return no ? `<button class="ord${o.excl?' ox':''}" data-no="${esc(no)}" onclick="openOrd(this.dataset.no)">${inner}<span class="och">›</span></button>` : `<div class="ord">${inner}</div>` }).join('');
       if(c.list.length>=60) ords+=`<div class="lb" style="text-align:center;padding-top:8px">Показаны последние 60 ордеров</div>`;
     } else if(!err) loading=true;
   }
@@ -618,6 +622,33 @@ function openSheet(id){ const t=id?TX.find(x=>x.id===id):null;
   sh = t ? {id, mode:t.a<0?'exp':'inc', expr:String(Math.abs(t.a)), cat:t.k, note:t.n||'', ts:t.ts, cur:t.cur||'UAH', debt:!!t.debt, who:t.who||'', bud:!t.nb, menu:false, m0:t.a<0?'exp':'inc'}
          : {id:null, mode:'exp', expr:'0', cat:'none', note:'', ts:Date.now(), cur:'UAH', debt:false, who:'', bud:true, menu:false};
   drawSheet(); $('#dim').classList.add('on'); $('#sheet').classList.add('on'); hap('medium') }
+// ---------- правка ордера (13.12): «не учитывать в прибыли», изменить данные, вернуть как было ----------
+let ORD={}, OE=null;
+const dnum = v => { const x=parseFloat(String(v).replace(',','.').replace(/\s/g,'')); return Number.isFinite(x)?x:NaN };
+const dstr = (v,d) => String(+N(v).toFixed(d)).replace('.',',');
+function openOrd(no){ const o=ORD[no]; if(!o) return;
+  OE={no, side:o.side, amount:dstr(o.amount,4), price:dstr(o.price,2), total:dstr(o.total,2), fee:dstr(o.fee||0,6), excl:!!o.excl, ed:!!o.ed, ts:o.ts};
+  drawOrd(); $('#dim').classList.add('on'); $('#sheet').classList.add('on'); hap('medium') }
+function drawOrd(){ const e=OE, d=new Date(e.ts);
+  $('#sheetIn').innerHTML=`<div class="grab"></div><div style="display:flex;justify-content:space-between;align-items:center"><div><b style="font-size:19px">Ордер</b><div class="lb">${pad2(d.getDate())}.${pad2(d.getMonth()+1)} ${hhmm(e.ts)} · № …${esc(e.no.slice(-6))}</div></div><button class="rb2" onclick="closeSheet()">✕</button></div>
+  <div class="grp" style="margin-top:12px"><button class="it" onclick="ordExcl()"><span class="ie">🚫</span><span><b>Не учитывать в прибыли</b><small>например, вывод денег через ордер</small></span><span class="sw ${e.excl?'on':''}"><i></i></span></button></div>
+  <div class="ofl"${e.excl?' style="opacity:.45;pointer-events:none"':''}><div class="gt">Данные ордера</div>
+   <div class="seg">${[['BUY','↓ Покупка'],['SELL','↑ Продажа']].map(([k,t])=>`<button class="${e.side===k?'on':''}" onclick="OE.side='${k}';drawOrd()">${t}</button>`).join('')}</div>
+   <div class="fl2"><div style="flex:1;min-width:0"><label>Количество, USDT</label><input class="fld" id="oA" inputmode="decimal" value="${esc(e.amount)}" oninput="OE.amount=this.value;ordCalc('a')"></div><div style="flex:1;min-width:0"><label>Курс, ₴</label><input class="fld" id="oP" inputmode="decimal" value="${esc(e.price)}" oninput="OE.price=this.value;ordCalc('p')"></div></div>
+   <div class="fl2"><div style="flex:1;min-width:0"><label>Сумма, ₴</label><input class="fld" id="oT" inputmode="decimal" value="${esc(e.total)}" oninput="OE.total=this.value;ordCalc('t')"></div><div style="flex:1;min-width:0"><label>Комиссия, USDT</label><input class="fld" id="oF" inputmode="decimal" value="${esc(e.fee)}" oninput="OE.fee=this.value"></div></div>
+   <button class="gbtn" onclick="ordSave()">Сохранить</button></div>
+  ${e.ed||e.excl?`<button class="gbtn" style="background:#efe8da;color:var(--G)" onclick="ordReset()">↩ Вернуть как было (данные Binance)</button>`:''}
+  <div class="lb" style="text-align:center;margin:10px 0 4px;font-size:12px">Меняется только ваш подсчёт прибыли. В Binance ничего не меняется.</div>` }
+function ordCalc(w){ const a=dnum(OE.amount), p=dnum(OE.price), t=dnum(OE.total);
+  if((w==='a'||w==='p')&&a>0&&p>0){ OE.total=dstr(a*p,2); $('#oT').value=OE.total }
+  else if(w==='t'&&a>0&&t>0){ OE.price=dstr(t/a,2); $('#oP').value=OE.price } }
+function ordDone(msg){ Object.keys(STAT).forEach(k=>delete STAT[k]); closeSheet(); toast(msg); render(true) }
+function ordExcl(){ const v=!OE.excl; api('/api/order',{no:OE.no, excl:v}).then(()=>{ OE.excl=v; ordDone(v?'🚫 Ордер не учитывается в прибыли':'✅ Ордер снова в прибыли') }).catch(e=>toast(e.message)) }
+function ordSave(){ const a=dnum(OE.amount), p=dnum(OE.price), t=dnum(OE.total), f=dnum(OE.fee||0);
+  if(!(a>0)||!(p>0)||!(t>0)||!(f>=0)){ toast('Проверьте числа'); return } if(f>=a){ toast('Комиссия больше количества'); return }
+  api('/api/order',{no:OE.no, side:OE.side, amount:a, price:p, total:t, fee:f}).then(()=>ordDone('✎ Ордер изменён')).catch(e=>toast(e.message)) }
+function ordReset(){ const go=()=>api('/api/order',{no:OE.no, reset:true}).then(()=>ordDone('↩ Вернул как было')).catch(e=>toast(e.message));
+  if(tg&&tg.showConfirm) tg.showConfirm('Вернуть ордер как было в Binance? Ваши правки удалятся.',ok=>ok&&go()); else go() }
 function closeSheet(){ $('#dim').classList.remove('on'); $('#sheet').classList.remove('on') }
 function calc(e){ const x=e.replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-').replace(/,/g,'.').replace(/[^0-9.+\-*/]/g,'').replace(/[+\-*/.]+$/,'');
   if(!x) return 0; const t=x.match(/\d*\.\d+|\d+\.?|[+\-*/]/g)||[]; if(t.join('')!==x) return 0; let i=0;
