@@ -575,7 +575,9 @@ function vPro(){
 
 // ---------- заглушка: бан или техработы ----------
 let BLOCK=null;
-const vBlock = () => `<div style="min-height:70vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 24px"><div style="font-size:56px">${BLOCK.ic}</div><b style="font-size:20px;margin-top:10px">${BLOCK.ic==='🛠'?'Идут техработы':'Доступ закрыт'}</b><div class="lb" style="margin-top:8px;max-width:300px;color:#8a7f72">${esc(BLOCK.t)}</div>${BLOCK.ic==='🛠'?'<button class="gbtn" style="max-width:260px" onclick="retryMe()">Проверить снова</button>':''}</div>`;
+const vBlock = () => `<div style="min-height:70vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 24px"><div style="font-size:56px">${BLOCK.ic}</div><b style="font-size:20px;margin-top:10px">${BLOCK.ic==='🛠'?'Идут техработы':'Доступ закрыт'}</b>${BLOCK.ic==='🚫'?(()=>{ const m=String(BLOCK.t).split('Причина:'); const r=(m[1]||'').trim();
+    return `<div class="lb" style="margin-top:8px;max-width:300px;color:#8a7f72">Администратор закрыл вам доступ к Noir P2P.</div>${r?`<div class="card lt" style="margin-top:16px;max-width:320px;width:100%;text-align:left;padding:14px 16px"><div class="lb" style="font-size:12px;text-transform:uppercase;letter-spacing:.5px">Причина</div><div style="font-size:16px;font-weight:600;margin-top:4px;word-break:break-word">${esc(r)}</div></div>`:''}<div class="lb" style="margin-top:16px;max-width:300px;color:#8a7f72;font-size:13px">Если считаете, что это ошибка, напишите Станиславу</div><button class="gbtn" style="max-width:260px" onclick="openLink('https://t.me/Stanshab')">💬 Написать @Stanshab</button>` })()
+  :`<div class="lb" style="margin-top:8px;max-width:300px;color:#8a7f72">${esc(BLOCK.t)}</div>`}${BLOCK.ic==='🛠'?'<button class="gbtn" style="max-width:260px" onclick="retryMe()">Проверить снова</button>':''}</div>`;
 
 // ---------- Админ панель (только для Станислава) ----------
 const ADM={st:null, users:null, q:'', at:0, p:0};
