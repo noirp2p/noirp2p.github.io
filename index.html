@@ -38,6 +38,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .seg{display:flex;gap:4px;background:#efe8da;border-radius:12px;padding:3px}.seg button{font-size:12px;padding:6px 10px;border-radius:9px;opacity:.6}.seg .on{background:#fff;font-weight:700;opacity:1}
 .ord{display:flex;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid #f0ebe0}.ord:last-child{border:0}
 .ord{width:100%;text-align:left;color:inherit}.ord.ox .ot,.ord.ox .os{text-decoration:line-through;opacity:.5}.otg{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;background:#efe8da;border-radius:8px;padding:2px 7px;text-decoration:none!important;vertical-align:1px}.och{margin-left:auto;opacity:.3;font-size:22px}
+.addo{display:block;width:100%;background:#fff;border:1.5px dashed #d8cfc0;border-radius:16px;padding:12px;font-weight:700;font-size:14px;margin:0 0 10px;color:var(--G)}
+.ofl .hint{font-size:13px;opacity:.6;margin:6px 4px 0}
 .ofl label{display:block;font-size:12px;opacity:.6;margin:10px 4px -4px}.ofl .seg{margin-top:4px}.ofl .seg button{flex:1;font-size:14px;padding:9px}
 .oi{width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;flex:none}.oi.s{background:var(--G);color:var(--P)}.oi.b{background:#efe8da}
 .ot{font-weight:700;font-size:14px}.os{font-size:12px;color:#8a7f72;margin-top:2px}
@@ -505,7 +507,7 @@ function vP2P(){
       const today0=dayStart(Date.now());
       ords = c.list.filter(o=>p2pFilter==='Все'||(p2pFilter==='Покупка')===(o.side==='BUY')).map(o=>{ const b=o.side==='BUY', d=new Date(o.ts);
         const when = o.ts>=today0 ? hhmm(o.ts) : pad2(d.getDate())+'.'+pad2(d.getMonth()+1)+' '+hhmm(o.ts);
-        const no=String(o.no||''); if(no) ORD[no]=o; const tag=o.excl?'<span class="otg">не в прибыли</span>':o.ed?'<span class="otg">✎ изменён</span>':'';
+        const no=String(o.no||''); if(no) ORD[no]=o; const tag=o.excl?'<span class="otg">не в прибыли</span>':o.man?'<span class="otg">✍ вручную</span>':o.ed?'<span class="otg">✎ изменён</span>':'';
         const inner=`<div class="oi ${b?'b':'s'}">${b?'↓':'↑'}</div><div style="min-width:0;flex:1"><div class="ot">${b?'Покупка':'Продажа'} · ${fmt(o.total)} ₴${tag}</div><div class="os">${when} · курс ${rate(o.price)} ₴ · ${esc(String(N(o.amount)).replace('.',','))} USDT</div></div>`;
         return no ? `<button class="ord${o.excl?' ox':''}" data-no="${esc(no)}" onclick="openOrd(this.dataset.no)">${inner}<span class="och">›</span></button>` : `<div class="ord">${inner}</div>` }).join('');
       if(c.list.length>=60) ords+=`<div class="lb" style="text-align:center;padding-top:8px">Показаны последние 60 ордеров</div>`;
@@ -519,6 +521,7 @@ function vP2P(){
   <div class="row" data-t="rates"><div class="card lt"><div class="lb">↓ Купил USDT</div><div class="md">${D.buy} ₴</div><div class="lb" style="font-size:12px">средний курс</div></div><div class="card lt"><div class="lb">↑ Продал USDT</div><div class="md">${D.sell} ₴</div><div class="lb" style="font-size:12px">средний курс</div></div></div>
   <div class="card" data-t="bars"><div style="display:flex;justify-content:space-between"><span class="lb">${D.bt}</span><span class="lb">${D.best}</span></div>${bars||`<div class="bars" style="height:auto;min-height:60px;align-items:center;justify-content:center"><span class="lb">${BN.connected?(loading?'Загружаем…':'За этот период продаж нет'):'Здесь появится прибыль, когда подключите Binance'}</span></div>`}</div>
   <div class="sh" data-t="orders"><b>Ордера</b><div class="seg">${['Все','Покупка','Продажа'].map(c=>`<button class="${c===p2pFilter?'on':''}" onclick="p2pFilter='${c}';render()">${c}</button>`).join('')}</div></div>
+  ${BN.connected&&BN.manual?`<button class="addo" onclick="openAdd()">＋ Добавить ордер вручную</button>`:''}
   ${ords?`<div class="card lt" style="padding:4px 14px">${ords}</div>`:`<div class="card lt" style="text-align:center;padding:22px 16px"><span class="lb">${BN.connected?(loading?'Загружаем ордера…':'За этот период ордеров нет'):'Пока нет ордеров — они подтянутся из Binance автоматически'}</span></div>`}
   <button class="pbtn" data-t="check" onclick="openCheck()">🧾 Проверить чек по ордеру</button>`;
 }
@@ -629,18 +632,42 @@ let ORD={}, OE=null;
 const dnum = v => { const x=parseFloat(String(v).replace(',','.').replace(/\s/g,'')); return Number.isFinite(x)?x:NaN };
 const dstr = (v,d) => String(+N(v).toFixed(d)).replace('.',',');
 function openOrd(no){ const o=ORD[no]; if(!o) return;
-  OE={no, side:o.side, amount:dstr(o.amount,4), price:dstr(o.price,2), total:dstr(o.total,2), fee:dstr(o.fee||0,6), excl:!!o.excl, ed:!!o.ed, ts:o.ts};
+  OE={no, side:o.side, amount:dstr(o.amount,4), price:dstr(o.price,2), total:dstr(o.total,2), fee:dstr(o.fee||0,6), excl:!!o.excl, ed:!!o.ed, man:!!o.man, ts:o.ts};
   drawOrd(); $('#dim').classList.add('on'); $('#sheet').classList.add('on'); hap('medium') }
 function drawOrd(){ const e=OE, d=new Date(e.ts);
-  $('#sheetIn').innerHTML=`<div class="grab"></div><div style="display:flex;justify-content:space-between;align-items:center"><div><b style="font-size:19px">Ордер</b><div class="lb">${pad2(d.getDate())}.${pad2(d.getMonth()+1)} ${hhmm(e.ts)} · № …${esc(e.no.slice(-6))}</div></div><button class="rb2" onclick="closeSheet()">✕</button></div>
+  $('#sheetIn').innerHTML=`<div class="grab"></div><div style="display:flex;justify-content:space-between;align-items:center"><div><b style="font-size:19px">Ордер</b><div class="lb">${pad2(d.getDate())}.${pad2(d.getMonth()+1)} ${hhmm(e.ts)} · ${e.man?'добавлен вручную':'№ …'+esc(e.no.slice(-6))}</div></div><button class="rb2" onclick="closeSheet()">✕</button></div>
   <div class="grp" style="margin-top:12px"><button class="it" onclick="ordExcl()"><span class="ie">🚫</span><span><b>Не учитывать в прибыли</b><small>например, вывод денег через ордер</small></span><span class="sw ${e.excl?'on':''}"><i></i></span></button></div>
   <div class="ofl"${e.excl?' style="opacity:.45;pointer-events:none"':''}><div class="gt">Данные ордера</div>
    <div class="seg">${[['BUY','↓ Покупка'],['SELL','↑ Продажа']].map(([k,t])=>`<button class="${e.side===k?'on':''}" onclick="OE.side='${k}';drawOrd()">${t}</button>`).join('')}</div>
    <div class="fl2"><div style="flex:1;min-width:0"><label>Количество, USDT</label><input class="fld" id="oA" inputmode="decimal" value="${esc(e.amount)}" oninput="OE.amount=this.value;ordCalc('a')"></div><div style="flex:1;min-width:0"><label>Курс, ₴</label><input class="fld" id="oP" inputmode="decimal" value="${esc(e.price)}" oninput="OE.price=this.value;ordCalc('p')"></div></div>
    <div class="fl2"><div style="flex:1;min-width:0"><label>Сумма, ₴</label><input class="fld" id="oT" inputmode="decimal" value="${esc(e.total)}" oninput="OE.total=this.value;ordCalc('t')"></div><div style="flex:1;min-width:0"><label>Комиссия, USDT</label><input class="fld" id="oF" inputmode="decimal" value="${esc(e.fee)}" oninput="OE.fee=this.value"></div></div>
    <button class="gbtn" onclick="ordSave()">Сохранить</button></div>
-  ${e.ed||e.excl?`<button class="gbtn" style="background:#efe8da;color:var(--G)" onclick="ordReset()">↩ Вернуть как было (данные Binance)</button>`:''}
+  ${e.man?`<button class="gbtn" style="background:#efe8da;color:#8A3B2A" onclick="ordDel()">🗑 Удалить ордер</button>`:''}${(e.ed||e.excl)?`<button class="gbtn" style="background:#efe8da;color:var(--G)" onclick="ordReset()">↩ Вернуть как было${e.man?'':' (данные Binance)'}</button>`:''}
   <div class="lb" style="text-align:center;margin:10px 0 4px;font-size:12px">Меняется только ваш подсчёт прибыли. В Binance ничего не меняется.</div>` }
+// ---------- добавить ордер вручную (14.12): считается в прибыли, но не в рейтинге ----------
+let NA=null;
+const dtLocal = ts => { const d=new Date(ts); return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())+'T'+hhmm(ts) };
+function openAdd(){ NA={side:'BUY', price:'', amt:'', cur:'USDT', fee:'', when:dtLocal(Date.now())}; drawAdd(); $('#dim').classList.add('on'); $('#sheet').classList.add('on'); hap('medium') }
+function naCalc(){ const p=dnum(NA.price), a=dnum(NA.amt); if(!(p>0&&a>0)) return '';
+  return NA.cur==='USDT' ? '= '+fmt(a*p)+' ₴' : '= '+dstr(a/p,2)+' USDT' }
+function drawAdd(){ const e=NA;
+  $('#sheetIn').innerHTML=`<div class="grab"></div><div style="display:flex;justify-content:space-between;align-items:center"><div><b style="font-size:19px">Новый ордер</b><div class="lb">добавляется вручную</div></div><button class="rb2" onclick="closeSheet()">✕</button></div>
+  <div class="ofl"><div class="seg" style="margin-top:12px">${[['BUY','↓ Покупка'],['SELL','↑ Продажа']].map(([k,t])=>`<button class="${e.side===k?'on':''}" onclick="NA.side='${k}';drawAdd()">${t}</button>`).join('')}</div>
+   <label>Курс, ₴ за 1 USDT</label><input class="fld" id="naP" inputmode="decimal" placeholder="например, 41,85" value="${esc(e.price)}" oninput="NA.price=this.value;$('#naR').textContent=naCalc()">
+   <label>Сумма ордера</label><div class="fl2"><input class="fld" id="naA" inputmode="decimal" placeholder="${e.cur==='USDT'?'например, 100':'например, 4185'}" value="${esc(e.amt)}" oninput="NA.amt=this.value;$('#naR').textContent=naCalc()">
+    <div class="seg" style="flex:none;margin-top:8px;align-self:stretch">${['USDT','₴'].map(c=>`<button style="flex:none;padding:9px 14px" class="${e.cur===c?'on':''}" onclick="NA.cur='${c}';drawAdd()">${c}</button>`).join('')}</div></div>
+   <div class="hint" id="naR">${naCalc()}</div>
+   <div class="fl2"><div style="flex:1;min-width:0"><label>Комиссия, USDT</label><input class="fld" inputmode="decimal" placeholder="0" value="${esc(e.fee)}" oninput="NA.fee=this.value"></div><div style="flex:1.3;min-width:0"><label>Дата и время</label><input class="fld" type="datetime-local" value="${esc(e.when)}" oninput="NA.when=this.value"></div></div>
+   <button class="gbtn" onclick="addSave()">Добавить ордер</button></div>
+  <div class="lb" style="text-align:center;margin:10px 0 4px;font-size:12px">Учитывается в прибыли, обороте и итогах. В рейтинге — нет.</div>` }
+function addSave(){ const p=dnum(NA.price), a=dnum(NA.amt), f=dnum(NA.fee||0), ts=+new Date(NA.when);
+  if(!(p>0)){ toast('Впишите курс'); return } if(!(a>0)){ toast('Впишите сумму'); return } if(!(f>=0)){ toast('Проверьте комиссию'); return }
+  if(!(ts>0)||ts>Date.now()+5*60000){ toast('Дата не может быть в будущем'); return }
+  const usdt = NA.cur==='USDT' ? a : a/p, uah = NA.cur==='USDT' ? a*p : a;
+  if(f>=usdt){ toast('Комиссия больше суммы'); return }
+  api('/api/order/add',{side:NA.side, price:p, amount:+usdt.toFixed(6), total:+uah.toFixed(2), fee:f, ts}).then(()=>ordDone('✍ Ордер добавлен')).catch(e=>toast(e.message)) }
+function ordDel(){ const go=()=>api('/api/order/del',{no:OE.no}).then(()=>ordDone('🗑 Ордер удалён')).catch(e=>toast(e.message));
+  if(tg&&tg.showConfirm) tg.showConfirm('Удалить этот ручной ордер?',ok=>ok&&go()); else go() }
 function ordCalc(w){ const a=dnum(OE.amount), p=dnum(OE.price), t=dnum(OE.total);
   if((w==='a'||w==='p')&&a>0&&p>0){ OE.total=dstr(a*p,2); $('#oT').value=OE.total }
   else if(w==='t'&&a>0&&t>0){ OE.price=dstr(t/a,2); $('#oP').value=OE.price } }
