@@ -523,7 +523,7 @@ function vP2P(){
   <div class="sh" data-t="orders"><b>Ордера</b><div class="seg">${['Все','Покупка','Продажа'].map(c=>`<button class="${c===p2pFilter?'on':''}" onclick="p2pFilter='${c}';render()">${c}</button>`).join('')}</div></div>
   ${BN.connected&&BN.manual?`<button class="addo" onclick="openAdd()">＋ Добавить ордер вручную</button>`:''}
   ${ords?`<div class="card lt" style="padding:4px 14px">${ords}</div>`:`<div class="card lt" style="text-align:center;padding:22px 16px"><span class="lb">${BN.connected?(loading?'Загружаем ордера…':'За этот период ордеров нет'):'Пока нет ордеров — они подтянутся из Binance автоматически'}</span></div>`}
-  <button class="pbtn" data-t="check" onclick="openCheck()">🧾 Проверить чек по ордеру</button>`;
+  <button class="pbtn" data-t="check" onclick="openCheck()">🧾 Проверить чек</button>`;
 }
 function vFin(){
   const real = TX.filter(t=>!t.debt);
