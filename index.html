@@ -37,6 +37,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .pm{display:flex;gap:2px;background:rgba(249,245,233,.1);border-radius:10px;padding:2px}.pm button{font-size:11px;padding:4px 9px;border-radius:8px;color:#CCBAAA}.pm .on{background:#F9F5E9;color:#353535;font-weight:700}
 .seg{display:flex;gap:4px;background:#efe8da;border-radius:12px;padding:3px}.seg button{font-size:12px;padding:6px 10px;border-radius:9px;opacity:.6}.seg .on{background:#fff;font-weight:700;opacity:1}
 .ord{display:flex;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid #f0ebe0}.ord:last-child{border:0}
+.bdc{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #efe8da}.bdc small{display:block;color:#8a7f72;font-size:12px;margin-top:2px}.bdv{font-weight:700;white-space:nowrap;color:#2f7a4a}.bdv.m{color:#B5533F}
 .ord{width:100%;text-align:left;color:inherit}.ord.ox .ot,.ord.ox .os{text-decoration:line-through;opacity:.5}.otg{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;background:#efe8da;border-radius:8px;padding:2px 7px;text-decoration:none!important;vertical-align:1px}.och{margin-left:auto;opacity:.3;font-size:22px}
 .addo{display:block;width:100%;background:#fff;border:1.5px dashed #d8cfc0;border-radius:16px;padding:12px;font-weight:700;font-size:14px;margin:0 0 10px;color:var(--G)}
 .ofl .hint{font-size:13px;opacity:.6;margin:6px 4px 0}
@@ -205,7 +206,27 @@ function finDelta(){ const pf=BN.profit_from||BN.track_from||0; return TX.filter
 function budgetNow(){ const base=(BN.start_uah||0)+(BN.start_usdt||0)*(BN.start_price||0); if(!BN.connected||base<=0) return null;
   ensure('Сегодня'); const a=st('Сегодня'); if(!a||!a.cur) return null;
   const p2p=totOf(a), fin=finDelta(); return {base, p2p, fin, now:base+p2p+fin} }
-const curOf = j => PM==='fifo'&&j.fifo ? Object.assign({},j.cur,{profit:j.fifo.profit,bars:j.fifo.bars}) : j.cur;   // способ прибыли
+// «Бездроп» (15.12): прибыль только по кругам выбранного периода — вложил ₴ → купил USDT → продал → вернул ₴; заработок = остаток USDT.
+// Склад прошлых дней не учитывается. Сервер может прислать j.bd; иначе считаем здесь по списку ордеров (если он полный, ≤60).
+function bdCalc(c){
+  const L=(c.list||[]).filter(o=>!o.excl).sort((x,y)=>x.ts-y.ts);
+  if(!L.length || (c.list||[]).length>=60 || L.length!==c.orders) return null;
+  const C=[]; let k=null;
+  const close=()=>{ if(!k) return; const P=k.got>1e-9?k.spent/k.got:0, u=k.got-k.gone;
+    k.uah=k.back-k.spent; k.usdt=u; k.profit=k.got>1e-9?k.uah+u*P:0; k.pu=P?k.profit/P:0; k.old=k.got<=1e-9; C.push(k); k=null };
+  for(const o of L){ const a=N(o.amount), f=N(o.fee), t=N(o.total);
+    if(!k) k={spent:0,got:0,back:0,gone:0,t0:o.ts,t1:o.ts,n:0,open:true};
+    k.t1=o.ts; k.n++;
+    if(o.side==='BUY'){ k.spent+=t; k.got+=Math.max(a-f,0) }
+    else { k.back+=t; k.gone+=a+f; if(k.back>=k.spent*0.99){ k.open=false; close() } } }
+  close();
+  const bars=(c.bars||[]).map(b=>[b[0],0]);
+  C.forEach(x=>{ let i=-1; for(let j=0;j<bars.length;j++) if(bars[j][0]<=x.t1) i=j; if(i>=0) bars[i][1]+=x.profit });
+  const sum=f=>C.reduce((s,x)=>s+x[f],0);
+  return {profit:sum('profit'), usdt:sum('pu'), uah_in:sum('spent'), uah_out:sum('back'), bars, circles:C, prev:null};
+}
+const bdOf = j => j.bd || (j.cur ? bdCalc(j.cur) : null);
+const curOf = j => { const m=PM==='fifo'?j.fifo:PM==='bd'?bdOf(j):null; return m ? Object.assign({},j.cur,{profit:m.profit,bars:m.bars}) : j.cur };   // способ прибыли
 const totOf = j => PM==='fifo'&&j.fifo&&j.fifo.total!=null ? j.fifo.total : (j.total_profit||0);
 function statsQ(k){ const [a,b]=perRange(k); let pq='';
   if(k==='Сегодня') pq=`&pfrom=${a-DAYMS}&pto=${Math.min(Date.now(),b)-DAYMS}`;  // «ко вчера» = вчера до этого же времени (24.11)
@@ -220,7 +241,9 @@ function ensure(k){ if(!BN.connected || PEND[k] || (STAT[k] && Date.now()-STAT[k
 const OFFLINE_CARD = () => `<div class="card lt" data-t="chart" style="text-align:center;padding:22px 16px"><div style="font-size:34px">📡</div><b style="font-size:17px;display:block;margin-top:6px">Нет связи с ботом</b><div class="lb" style="margin:6px auto 0;max-width:270px">${API?'Бот сейчас не в сети или сменил адрес. Закройте приложение и откройте его кнопкой «Открыть» в чате бота.':'Откройте приложение кнопкой «Открыть» в чате бота.'}</div>${BN.offErr?`<div class="lb" style="margin-top:6px;font-size:12px;opacity:.7">Причина: ${esc(BN.offErr)}</div>`:''}${API?'<button class="gbtn" onclick="retryMe()">Повторить</button>':''}</div>`;
 const sgn = v => (v<0?'−':'')+fmt(Math.abs(v));
 const own = (o,k) => Object.prototype.hasOwnProperty.call(o,k);
-const N = v => Number.isFinite(+v) ? +v : 0;   // число с сервера/хранилища → только число
+const N = v => Number.isFinite(+v) ? +v : 0;
+const usd2 = v => (Math.round(v*100)/100).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2}).replace(/,(?=\d{2}$)/,',').replace(/\u00a0/g,' ');
+const hhmmd = ts => ts>=dayStart(Date.now()) ? hhmm(ts) : pad2(new Date(ts).getDate())+'.'+pad2(new Date(ts).getMonth()+1)+' '+hhmm(ts);   // число с сервера/хранилища → только число
 const rate = v => N(v) ? N(v).toFixed(2).replace('.',',') : '—';
 const sprU = c => (c&&c.avg_buy&&c.avg_sell ? (c.avg_sell-c.avg_buy).toFixed(2) : '0').replace('.',',')+' ₴'; // спред в гривнах: ср. продажа − ср. покупка за 1 USDT
 const hhmm = ts => { const d=new Date(ts); return pad2(d.getHours())+':'+pad2(d.getMinutes()) };
@@ -474,7 +497,7 @@ function mkCard(){ loadMk(); const rows=(MK.d&&MK.d.rows)||[]; if(MK.d&&!rows.le
   const t = MK.d&&MK.d.at ? hhmm(MK.d.at*1000) : '';
   return `<div class="card" data-t="markets"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="lb">Курсы сейчас · USDT/UAH</span><span class="lb" style="font-size:11px">${t?'обновлено '+t:''}</span></div>${body}<div class="lb" style="font-size:11px;margin-top:8px">Цены для мейкера (своё объявление): купить — по лучшей цене покупателей, продать — по лучшей цене продавцов · от 50 USDT, все банки</div></div>` }
 let p2pPeriod='Неделя', p2pFilter='Все', custom=null;
-let PM='avg'; try{ if(localStorage.getItem('pm')==='fifo') PM='fifo' }catch(e){}   // способ прибыли: средняя цена / FIFO (24.11)
+let PM='avg'; try{ const v=localStorage.getItem('pm'); if(v==='fifo'||v==='bd') PM=v }catch(e){}   // способ прибыли: средняя цена / FIFO (24.11)
 function setPM(m){ hap(); PM=m; try{ localStorage.setItem('pm',m) }catch(e){} render() }
 const PER = {
  'Сегодня':{profit:1240,usdt:30,cmp:'▲ 12% ко вчера',turn:'186 400 ₴',ord:47,spr:'0,58 ₴',buy:'41,08',sell:'41,66',bt:'Прибыль по часам',bl:['8:00','10:00','12:00','14:00','16:00','18:00'],bv:[90,160,240,180,330,240],best:'лучший час — 16:00'},
@@ -492,9 +515,9 @@ function vP2P(){
   let D = {profit:0, usdt:0, cmp:'нет данных', turn:'0 ₴', ord:0, spr:'0 ₴', buy:'—', sell:'—', bt:'Прибыль за период', best:''}, bars='', ords='', loading=false, err='';
   if(BN.connected){ ensure(key); const j=st(key);
     if(STAT[key]&&STAT[key].err) err=STAT[key].err;
-    if(j&&j.cur){ const F=PM==='fifo'&&j.fifo, c=curOf(j), pv=F?j.fifo.prev:j.prev.profit, ref={'Сегодня':'ко вчера в это время','Неделя':'к прошлой неделе','Месяц':'к тем же дням прошлого месяца'}[key]||'к прошлому периоду';
+    if(j&&j.cur){ const B=PM==='bd'?bdOf(j):null, F=PM==='fifo'?j.fifo:B, c=curOf(j), pv=F?F.prev:j.prev.profit, ref={'Сегодня':'ко вчера в это время','Неделя':'к прошлой неделе','Месяц':'к тем же дням прошлого месяца'}[key]||'к прошлому периоду';
       const ch = pv>0 ? Math.round((c.profit-pv)/pv*100) : null;
-      D={profit:c.profit, usdt:c.profit/(c.avg_sell||c.avg_buy||41.6), cmp: ch===null?'нет данных для сравнения':(ch>=0?'▲ ':'▼ ')+Math.abs(ch)+'% '+ref,
+      D={profit:c.profit, usdt:B?B.usdt:c.profit/(c.avg_sell||c.avg_buy||41.6), cmp: B&&pv==null?'только сделки периода':ch===null?'нет данных для сравнения':(ch>=0?'▲ ':'▼ ')+Math.abs(ch)+'% '+ref,
          turn:fmt(c.turnover)+' ₴', ord:c.orders, spr:sprU(c), buy:rate(c.avg_buy), sell:rate(c.avg_sell), bt:'', best:''};
       let bv=[], bl=[];
       if(c.step==='hour'){ for(let i=0;i<24;i+=3){ bv.push(c.bars.slice(i,i+3).reduce((x,b)=>x+b[1],0)); bl.push(i+':00') } D.bt='Прибыль по часам' }
@@ -513,12 +536,20 @@ function vP2P(){
       if(c.list.length>=60) ords+=`<div class="lb" style="text-align:center;padding-top:8px">Показаны последние 60 ордеров</div>`;
     } else if(!err) loading=true;
   }
+  let bdx='';
+  if(PM==='bd' && BN.connected){ const j=st(key), B=j&&j.cur?bdOf(j):null;
+    if(j&&j.cur&&!B&&j.cur.orders) bdx=`<div class="card lt"><span class="lb">«Бездроп» за этот период появится после обновления бота: ордеров больше 60. Выберите период короче, например «Сегодня».</span></div>`;
+    else if(B){ const d=B.uah_out-B.uah_in;
+      const cl=B.circles.slice().reverse().slice(0,20).map((x,i)=>{ const nr=B.circles.length-i;
+        return `<div class="bdc"><div><b>${x.old?'Продажа остатка':'Круг '+nr}${x.open?' · <span class="otg">в процессе</span>':''}</b><small>${hhmmd(x.t0)}${x.t1!==x.t0?'–'+hhmmd(x.t1):''} · ${x.old?'USDT прошлых дней, в прибыль не идёт':fmt(x.spent)+' → '+fmt(x.back)+' ₴'}</small></div><div class="bdv ${x.pu<0?'m':''}">${x.pu>=0?'+':'−'}${usd2(Math.abs(x.pu))} USDT</div></div>` }).join('');
+      bdx=`<div class="card lt" data-t="bd"><div class="lb">Гривна за период</div><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:2px"><b>${fmt(B.uah_in)} → ${fmt(B.uah_out)} ₴</b><span class="lb">${Math.abs(d)<Math.max(50,B.uah_in*0.01)?'вся гривна вернулась':d<0?sgn(d)+' ₴ ещё в USDT':'+'+fmt(d)+' ₴'}</span></div>
+      <div class="lb" style="margin-top:12px">Круги</div>${cl||'<span class="lb">Кругов пока нет</span>'}</div>` } }
   const badge = BN.offline ? '○ нет связи с ботом' : !BN.loaded ? '… связь с ботом' : !BN.connected ? '○ Binance не подключён' : BN.last_sync ? '● Binance · обновлено '+hhmm(BN.last_sync*1000) : '● Binance';
   return `${topBar()}<div style="display:flex;justify-content:space-between;align-items:flex-end"><h1 class="ttl" style="font-size:38px;margin-bottom:0">P2P</h1><span style="font-size:12px;background:#fff;border:1px solid #e6ddcc;border-radius:10px;padding:5px 9px;margin-bottom:6px">${badge}</span></div>${err?`<div class="warn">⚠ ${esc(err)}</div>`:''}${BN.sync_error?`<div class="warn">⚠ ${esc(BN.sync_error)}</div>`:''}
   <div class="chips" data-t="chips">${['Сегодня','Неделя','Месяц'].map(c=>`<button class="${!custom&&c===p2pPeriod?'on':''}" onclick="custom=null;p2pPeriod='${c}';render()">${c}</button>`).join('')}<button class="${custom?'on':''}" onclick="openCal()">${custom?perLabel()+`<span class="xr" role="button" aria-label="Сбросить период" onclick="event.stopPropagation();resetPer()">✕</span>`:'📅 Период'}</button></div>
-  <div class="card" data-t="profit"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div class="lb">Чистая прибыль · ${perLabel()}</div>${(st(key)||{}).fifo?`<div class="pm" role="group" aria-label="Способ расчёта прибыли">${[['avg','Средняя'],['fifo','FIFO']].map(([m,t])=>`<button class="${PM===m?'on':''}" onclick="setPM('${m}')">${t}</button>`).join('')}</div>`:''}</div><div class="big">${loading?'<span class="spin"></span>':sgn(D.profit)+' ₴'}</div><div class="lb">≈ ${fmt(D.usdt)} USDT · ${D.cmp}</div>
+  <div class="card" data-t="profit"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div class="lb">Чистая прибыль · ${perLabel()}</div>${(st(key)||{}).fifo?`<div class="pm" role="group" aria-label="Способ расчёта прибыли">${[['avg','Средняя'],['bd','Бездроп'],['fifo','FIFO']].map(([m,t])=>`<button class="${PM===m?'on':''}" onclick="setPM('${m}')">${t}</button>`).join('')}</div>`:''}</div><div class="big">${loading?'<span class="spin"></span>':sgn(D.profit)+' ₴'}</div><div class="lb">${PM==='bd'&&bdx?(D.usdt>=0?'+':'−')+usd2(Math.abs(D.usdt))+' USDT':'≈ '+fmt(D.usdt)+' USDT'} · ${D.cmp}</div>
   <div class="g3"><div><span class="lb">Оборот</span><b>${D.turn}</b></div><div><span class="lb">Ордеров</span><b>${fmt(D.ord)}</b></div><div><span class="lb">Спред</span><b>${D.spr}</b></div></div></div>
-  <div class="row" data-t="rates"><div class="card lt"><div class="lb">↓ Купил USDT</div><div class="md">${D.buy} ₴</div><div class="lb" style="font-size:12px">средний курс</div></div><div class="card lt"><div class="lb">↑ Продал USDT</div><div class="md">${D.sell} ₴</div><div class="lb" style="font-size:12px">средний курс</div></div></div>
+  ${bdx}<div class="row" data-t="rates"><div class="card lt"><div class="lb">↓ Купил USDT</div><div class="md">${D.buy} ₴</div><div class="lb" style="font-size:12px">средний курс</div></div><div class="card lt"><div class="lb">↑ Продал USDT</div><div class="md">${D.sell} ₴</div><div class="lb" style="font-size:12px">средний курс</div></div></div>
   <div class="card" data-t="bars"><div style="display:flex;justify-content:space-between"><span class="lb">${D.bt}</span><span class="lb">${D.best}</span></div>${bars||`<div class="bars" style="height:auto;min-height:60px;align-items:center;justify-content:center"><span class="lb">${BN.connected?(loading?'Загружаем…':'За этот период продаж нет'):'Здесь появится прибыль, когда подключите Binance'}</span></div>`}</div>
   <div class="sh" data-t="orders"><b>Ордера</b><div class="seg">${['Все','Покупка','Продажа'].map(c=>`<button class="${c===p2pFilter?'on':''}" onclick="p2pFilter='${c}';render()">${c}</button>`).join('')}</div></div>
   ${BN.connected&&BN.manual?`<button class="addo" onclick="openAdd()">＋ Добавить ордер вручную</button>`:''}
