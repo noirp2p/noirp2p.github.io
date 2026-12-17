@@ -336,6 +336,13 @@ const latin = t => (t||'').toUpperCase().replace(/[А-ЯІЇЄҐЅЈԚԜ]/g,c=>L
 function rcFind(text){ const t=latin(text);
   const m=[...t.matchAll(/(?<![A-Z0-9])([A-Z0-9]{4})\s?-\s?([A-Z0-9]{4})\s?-\s?([A-Z0-9]{4})\s?-\s?([A-Z0-9]{4})(?![A-Z0-9])/g)];
   const codes=m.map(x=>x.slice(1,5).join('-')).filter(c=>/[A-Z]/.test(c)&&/\d/.test(c)).concat(m.map(x=>x.slice(1,5).join('-')));
+  // ПриватБанк: «Код документа» P24A… (19 знаков, без тире) — проверка на сайте Привата (17.12)
+  const pv=[...t.matchAll(/(?<![A-Z0-9])P\s?2\s?4\s?([A-Z0-9](?:\s?[A-Z0-9]){12,16})(?![A-Z0-9])/g)].map(x=>'P24'+x[1].replace(/\s/g,''));
+  if(pv.length){ // код на чеке дважды: сводим чтения по буквам; спор 8/B, 0/D — берём цифру и просим сверить
+    const L=pv.map(c=>c.length).sort((a,b)=>pv.filter(c=>c.length===b).length-pv.filter(c=>c.length===a).length)[0], g=pv.filter(c=>c.length===L);
+    let code='', unsure=pv.length>1&&new Set(pv).size>1;
+    for(let i=0;i<L;i++){ const n={}; g.forEach(c=>n[c[i]]=(n[c[i]]||0)+1); code+=Object.keys(n).sort((a,b)=>n[b]-n[a]||/\d/.test(b)-/\d/.test(a))[0] }
+    return {code,privat:true,unsure} }
   const privat=/(П|P)(P|R)(И|I|N|U)(B|V)AT|305299/.test(t);
   return {code:codes[0]||'',privat} }
 function rcSheet(body){ $('#sheetIn').innerHTML=`<div class="grab"></div><div style="display:flex;justify-content:flex-end"><button class="rb2" onclick="closeSheet()">✕</button></div><div style="text-align:center;font-size:44px">🧾</div><b style="display:block;text-align:center;font-size:19px;margin-top:6px">Проверка чека</b>${body}<div style="height:8px"></div>` }
@@ -362,7 +369,7 @@ async function rcFile(f){ if(!f||RC.busy) return;
       if(!rcFind(text).code){ const pg=await doc.getPage(1), vp=pg.getViewport({scale:3}), cv=document.createElement('canvas'); cv.width=vp.width; cv.height=vp.height;
         await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise; text+='\n'+await rcOcr(cv) } }
     else text=await rcOcr(await rcImg(f));
-    const r=rcFind(text); RC.bank=r.privat?'privat':'gov'; rcShow(r.code, true) }
+    const r=rcFind(text); RC.bank=r.privat?'privat':'gov'; RC.unsure=!!r.unsure; rcShow(r.code, true) }
   catch(e){ console.error(e); rcStatus('😕 Не получилось прочитать файл. Попробуйте другой скриншот или PDF.') }
   RC.busy=false }
 function rcImg(f){ return new Promise((ok,no)=>{ const im=new Image(); im.onload=()=>{ const k=im.width<1400?Math.min(3,1400/im.width):1, cv=document.createElement('canvas');
@@ -373,18 +380,21 @@ async function rcOcr(cv){ rcStatus('⏳ Загружаю распознаван�
     logger:m=>{ if(m.status==='recognizing text') rcStatus('🔎 Ищу код на чеке… '+Math.round(m.progress*100)+'%') }});
   rcStatus('🔎 Ищу код на чеке…'); return (await RC.w.recognize(cv)).data.text }
 function rcShow(code, auto){ RC.code=code; const o=$('#rcOut'); if(!o) return;
-  o.innerHTML=(auto?(code?`<div class="rcs ok">✅ Код найден${RC.bank==='privat'?' · ПриватБанк':''}. Сверьте его с чеком.</div>`
+  o.innerHTML=(auto?(code?`<div class="rcs ok">✅ Код найден${RC.bank==='privat'?' · ПриватБанк':''}. Сверьте его с чеком.</div>`+(/^P24/.test(code)&&RC.unsure?`<div class="rcs">⚠️ На скриншоте мелкий шрифт: сверьте буквы <b>8/B</b> и <b>0/D</b>. Точнее всего PDF: в Приват24 «Поділитись» → сохранить PDF.</div>`:'')
       :`<div class="rcs">❌ Код не найден. Загрузите скриншот чека целиком и крупнее или PDF — либо впишите код сам.</div>`):'')+
-   `<input class="fld rcc" id="rcCode" value="${esc(code)}" placeholder="XXXX-XXXX-XXXX-XXXX" autocapitalize="characters" autocomplete="off" maxlength="24" oninput="rcType(this)">
+   `<input class="fld rcc" id="rcCode" value="${esc(code)}" placeholder="XXXX-XXXX-XXXX-XXXX или P24A…" autocapitalize="characters" autocomplete="off" maxlength="24" oninput="rcType(this)">
     <div id="rcErr" class="lb" style="color:var(--T);text-align:center;min-height:16px;margin-top:4px"></div>
     <div class="rcb"><button class="${RC.bank==='gov'?'on':''}" onclick="RC.bank='gov';rcShow(RC.code)">check.gov.ua</button><button class="${RC.bank==='privat'?'on':''}" onclick="RC.bank='privat';rcShow(RC.code)">ПриватБанк</button></div>
     <button class="gbtn" onclick="rcGo()">✅ Проверить на ${RC.bank==='privat'?'сайте ПриватБанка':'check.gov.ua'}</button>
     <div class="lb" style="font-size:12px;margin-top:8px;text-align:center">Код скопируется сам — на сайте просто вставьте его.<br>⚠️ Даже настоящий чек не гарантия: проверьте, что деньги реально пришли на карту.</div>` }
 // Код квитанции: ровно 16 знаков XXXX-XXXX-XXXX-XXXX, латиница+цифры, обязательно есть буквы (16 цифр = номер карты) (11.12)
-function rcNorm(v){ const r=latin(String(v||'')).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,16); return r.match(/.{1,4}/g)?.join('-')||'' }
-function rcErr(c){ if(!c) return 'Впишите код квитанции'; if(!/^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/.test(c)) return 'Код — 16 знаков, как на чеке: XXXX-XXXX-XXXX-XXXX';
+function rcNorm(v){ const r=latin(String(v||'')).toUpperCase().replace(/[^A-Z0-9]/g,''); if(/^P24/.test(r)) return r.slice(0,20);
+  return r.slice(0,16).match(/.{1,4}/g)?.join('-')||'' }
+function rcErr(c){ if(!c) return 'Впишите код квитанции';
+  if(/^P24/.test(c)) return /^P24[A-Z0-9]{13,17}$/.test(c)?'':'Код документа Привата — как на чеке: P24A…';
+  if(!/^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/.test(c)) return 'Код — 16 знаков, как на чеке: XXXX-XXXX-XXXX-XXXX';
   if(!/[A-Z]/.test(c)) return 'Это похоже на номер карты, а не на код квитанции'; return '' }
-function rcType(el){ const c=rcNorm(el.value); el.value=c; RC.code=c; const e=$('#rcErr'); if(e) e.textContent=c.length===19?rcErr(c):'' }
+function rcType(el){ const c=rcNorm(el.value); el.value=c; RC.code=c; const e=$('#rcErr'); if(e) e.textContent=c.length>=19?rcErr(c):''; if(/^P24/.test(c)&&RC.bank!=='privat'){ RC.bank='privat'; rcShow(c); const i=$('#rcCode'); if(i){ i.focus(); i.setSelectionRange(c.length,c.length) } } }
 async function rcGo(){ const c=rcNorm(RC.code), er=rcErr(c); if(er){ const e=$('#rcErr'); if(e) e.textContent='❌ '+er; toast(er); hap('heavy'); return }
   try{ await navigator.clipboard.writeText(c); toast('Код скопирован') }catch(e){}
   const u=own(RC_URL,RC.bank)?RC_URL[RC.bank]:RC_URL.gov; if(tg&&tg.openLink) tg.openLink(u); else window.open(u) }
