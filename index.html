@@ -333,6 +333,8 @@ function loadJs(src){ return new Promise((ok,no)=>{ if(document.querySelector('s
 // кириллица, похожая на латиницу, → латиница (OCR часто путает), тире разных видов → «-»
 const LAT={'А':'A','В':'B','Е':'E','К':'K','М':'M','Н':'H','О':'O','Р':'P','С':'C','Т':'T','Х':'X','У':'Y','І':'I','З':'3','Ѕ':'S','Ј':'J','Ԛ':'Q','Ԝ':'W','Ь':'B'};
 const latin = t => (t||'').toUpperCase().replace(/[А-ЯІЇЄҐЅЈԚԜ]/g,c=>LAT[c]||c).replace(/[‐-―−]/g,'-');
+// шрифт Привата: распознавание видит мелкую 8 как B, а D как 0 → при споре двух прочтений берём 8 и D (17.12)
+const PV_TIE={'8B':'8','0D':'D','0O':'0'};
 function rcFind(text){ const t=latin(text);
   const m=[...t.matchAll(/(?<![A-Z0-9])([A-Z0-9]{4})\s?-\s?([A-Z0-9]{4})\s?-\s?([A-Z0-9]{4})\s?-\s?([A-Z0-9]{4})(?![A-Z0-9])/g)];
   const codes=m.map(x=>x.slice(1,5).join('-')).filter(c=>/[A-Z]/.test(c)&&/\d/.test(c)).concat(m.map(x=>x.slice(1,5).join('-')));
@@ -341,7 +343,8 @@ function rcFind(text){ const t=latin(text);
   if(pv.length){ // код на чеке дважды: сводим чтения по буквам; спор 8/B, 0/D — берём цифру и просим сверить
     const L=pv.map(c=>c.length).sort((a,b)=>pv.filter(c=>c.length===b).length-pv.filter(c=>c.length===a).length)[0], g=pv.filter(c=>c.length===L);
     let code='', unsure=pv.length>1&&new Set(pv).size>1;
-    for(let i=0;i<L;i++){ const n={}; g.forEach(c=>n[c[i]]=(n[c[i]]||0)+1); code+=Object.keys(n).sort((a,b)=>n[b]-n[a]||/\d/.test(b)-/\d/.test(a))[0] }
+    for(let i=0;i<L;i++){ const n={}; g.forEach(c=>n[c[i]]=(n[c[i]]||0)+1); const k=Object.keys(n).sort((a,b)=>n[b]-n[a]||/\d/.test(b)-/\d/.test(a)), pair=k.slice(0,2).sort().join('');
+      code+=(k.length>1&&n[k[0]]===n[k[1]]&&PV_TIE[pair])||k[0] }
     return {code,privat:true,unsure} }
   const privat=/(П|P)(P|R)(И|I|N|U)(B|V)AT|305299/.test(t);
   return {code:codes[0]||'',privat} }
