@@ -206,24 +206,18 @@ function finDelta(){ const pf=BN.profit_from||BN.track_from||0; return TX.filter
 function budgetNow(){ const base=(BN.start_uah||0)+(BN.start_usdt||0)*(BN.start_price||0); if(!BN.connected||base<=0) return null;
   ensure('Сегодня'); const a=st('Сегодня'); if(!a||!a.cur) return null;
   const p2p=totOf(a), fin=finDelta(); return {base, p2p, fin, now:base+p2p+fin} }
-// «Бездроп» (15.12): прибыль только по кругам выбранного периода — вложил ₴ → купил USDT → продал → вернул ₴; заработок = остаток USDT.
-// Склад прошлых дней не учитывается. Сервер может прислать j.bd; иначе считаем здесь по списку ордеров (если он полный, ≤60).
+// «Бездроп» (правило Стаса 18.12): прибыль хранится в USDT. За период: (получил ₴ − отправил ₴) + (купил USDT − продал USDT) × ср. курс покупки.
+// Склад прошлых дней не нужен. Сервер присылает j.bd; иначе считаем здесь по списку ордеров (если он полный, <60).
 function bdCalc(c){
-  const L=(c.list||[]).filter(o=>!o.excl).sort((x,y)=>x.ts-y.ts);
+  const L=(c.list||[]).filter(o=>!o.excl);
   if(!L.length || (c.list||[]).length>=60 || L.length!==c.orders) return null;
-  const C=[]; let k=null;
-  const close=()=>{ if(!k) return; const P=k.got>1e-9?k.spent/k.got:0, u=k.got-k.gone;
-    k.uah=k.back-k.spent; k.usdt=u; k.profit=k.got>1e-9?k.uah+u*P:0; k.pu=P?k.profit/P:0; k.old=k.got<=1e-9; C.push(k); k=null };
-  for(const o of L){ const a=N(o.amount), f=N(o.fee), t=N(o.total);
-    if(!k) k={spent:0,got:0,back:0,gone:0,t0:o.ts,t1:o.ts,n:0,open:true};
-    k.t1=o.ts; k.n++;
-    if(o.side==='BUY'){ k.spent+=t; k.got+=Math.max(a-f,0) }
-    else { k.back+=t; k.gone+=a+f; if(k.back>=k.spent*0.99){ k.open=false; close() } } }
-  close();
+  let sp=0,got=0,bk=0,gone=0;
+  for(const o of L){ const a=N(o.amount), f=N(o.fee), t=N(o.total); if(o.side==='BUY'){ sp+=t; got+=Math.max(a-f,0) } else { bk+=t; gone+=a+f } }
+  const P=got>1e-9?sp/got:gone>1e-9?bk/gone:0, ct=o=>{ const a=N(o.amount), f=N(o.fee), t=N(o.total); return o.side==='BUY'?Math.max(a-f,0)*P-t:t-(a+f)*P };
   const bars=(c.bars||[]).map(b=>[b[0],0]);
-  C.forEach(x=>{ let i=-1; for(let j=0;j<bars.length;j++) if(bars[j][0]<=x.t1) i=j; if(i>=0) bars[i][1]+=x.profit });
-  const sum=f=>C.reduce((s,x)=>s+x[f],0);
-  return {profit:sum('profit'), usdt:sum('pu'), uah_in:sum('spent'), uah_out:sum('back'), bars, circles:C, prev:null};
+  L.forEach(o=>{ let i=-1; for(let j=0;j<bars.length;j++) if(bars[j][0]<=o.ts) i=j; if(i>=0) bars[i][1]+=ct(o) });
+  const profit=(bk-sp)+(got-gone)*P;
+  return {profit, usdt:P?profit/P:0, uah_in:sp, uah_out:bk, u_in:got, u_out:gone, price:P, bars, circles:[], net:true, prev:null};
 }
 const bdOf = j => j.bd || (j.cur ? bdCalc(j.cur) : null);
 const curOf = j => { const m=PM==='fifo'?j.fifo:PM==='bd'?bdOf(j):null; return m ? Object.assign({},j.cur,{profit:m.profit,bars:m.bars}) : j.cur };   // способ прибыли
@@ -553,6 +547,11 @@ function vP2P(){
   let bdx='';
   if(PM==='bd' && BN.connected){ const j=st(key), B=j&&j.cur?bdOf(j):null;
     if(j&&j.cur&&!B&&j.cur.orders) bdx=`<div class="card lt"><span class="lb">«Бездроп» за этот период появится после обновления бота: ордеров больше 60. Выберите период короче, например «Сегодня».</span></div>`;
+    else if(B&&B.net){ const d=B.uah_out-B.uah_in, du=B.u_in-B.u_out;
+      bdx=`<div class="card lt" data-t="bd"><div class="lb">Как считается: прибыль хранится в USDT</div>
+      <div class="bdc"><div><b>USDT</b><small>купил ${usd2(B.u_in)} → продал ${usd2(B.u_out)}</small></div><div class="bdv ${du<0?'m':''}">${du>=0?'+':'−'}${usd2(Math.abs(du))} USDT</div></div>
+      <div class="bdc"><div><b>Гривна</b><small>отправил ${fmt(B.uah_in)} → получил ${fmt(B.uah_out)}</small></div><div class="bdv ${d<0?'m':''}">${d>=0?'+':''}${sgn(d)} ₴</div></div>
+      <div class="lb" style="font-size:12px;margin-top:8px">Прибыль = прибавка USDT + разница гривны. USDT переводим в гривну по среднему курсу покупки ${rate(B.price)} ₴. Склад прошлых дней не влияет.</div></div>` }
     else if(B){ const d=B.uah_out-B.uah_in;
       const cl=B.circles.slice().reverse().slice(0,20).map((x,i)=>{ const nr=B.circles.length-i;
         return `<div class="bdc"><div><b>${x.old?'Продажа остатка':'Круг '+nr}${x.open?' · <span class="otg">в процессе</span>':''}</b><small>${hhmmd(x.t0)}${x.t1!==x.t0?'–'+hhmmd(x.t1):''} · ${x.old?(x.oq>0.01?'USDT прошлых дней, куплен по '+rate(x.oc/x.oq)+' → продал за '+fmt(x.back)+' ₴':'USDT прошлых дней, в прибыль не идёт'):fmt(x.spent)+' → '+fmt(x.back)+' ₴'+(x.oq>0.01?' · ещё '+usd2(x.oq)+' USDT с прошлых кругов/склада':'')}</small></div><div class="bdv ${x.pu<0?'m':''}">${x.pu>=0?'+':'−'}${usd2(Math.abs(x.pu))} USDT</div></div>` }).join('');
