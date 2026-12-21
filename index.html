@@ -535,7 +535,14 @@ function mkCard(){ loadMk(); const rows=(MK.d&&MK.d.rows)||[]; if(MK.d&&!rows.le
   return `<div class="card" data-t="markets"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="lb">Курсы сейчас · USDT/UAH</span><span class="lb" style="font-size:11px">${t?'обновлено '+t:''}</span></div>${body}<div class="lb" style="font-size:11px;margin-top:8px">Цены для мейкера (своё объявление): купить — по лучшей цене покупателей, продать — по лучшей цене продавцов · от 50 USDT, все банки</div></div>` }
 let p2pPeriod='Неделя', p2pFilter='Все', custom=null;
 let PM='avg'; try{ const v=localStorage.getItem('pm'); if(v==='fifo'||v==='bd') PM=v }catch(e){}   // способ прибыли: средняя цена / FIFO (24.11)
-let PMO=false; const PMN={avg:'Средняя',bd:'Бездроп',fifo:'FIFO'};   // выпадающий список способа (21.12)
+const PMN={avg:'Средняя',bd:'Бездроп',fifo:'FIFO'};   // выпадающий список способа (21.12): открывается без перерисовки страницы
+function togglePM(b){ hap(); const card=b.closest('[data-t=profit]'), open=card.querySelector('.pmd');
+  if(open){ open.remove(); b.textContent=PMN[PM]+' ▾'; return }
+  const d=document.createElement('div'); d.className='pmd';
+  d.innerHTML=['bd','avg','fifo'].map(m=>`<button class="${PM===m?'on':''}" onclick="event.stopPropagation();${PM===m?"closePM()":"setPM('"+m+"')"}"><span>${PMN[m]}</span><span>${PM===m?'✓':''}</span></button>`).join('');
+  card.appendChild(d); b.textContent=PMN[PM]+' ▴';
+  setTimeout(()=>document.addEventListener('click',closePM,{once:true}),0) }
+function closePM(){ const d=document.querySelector('.pmd'); if(d){ d.remove(); const b=document.querySelector('.pmc'); if(b) b.textContent=PMN[PM]+' ▾' } }
 function setPM(m){ hap(); PM=m; try{ localStorage.setItem('pm',m) }catch(e){} render() }
 const PER = {
  'Сегодня':{profit:1240,usdt:30,cmp:'▲ 12% ко вчера',turn:'186 400 ₴',ord:47,spr:'0,58 ₴',buy:'41,08',sell:'41,66',bt:'Прибыль по часам',bl:['8:00','10:00','12:00','14:00','16:00','18:00'],bv:[90,160,240,180,330,240],best:'лучший час — 16:00'},
@@ -592,7 +599,7 @@ function vP2P(){
   const badge = BN.offline ? '○ нет связи с ботом' : !BN.loaded ? '… связь с ботом' : !BN.connected ? '○ Binance не подключён' : BN.last_sync ? '● Binance · обновлено '+hhmm(BN.last_sync*1000) : '● Binance';
   return `${topBar()}<div style="display:flex;justify-content:space-between;align-items:flex-end"><h1 class="ttl" style="font-size:38px;margin-bottom:0">P2P</h1><span style="font-size:12px;background:#fff;border:1px solid #e6ddcc;border-radius:10px;padding:5px 9px;margin-bottom:6px">${badge}</span></div>${err?`<div class="warn">⚠ ${esc(err)}</div>`:''}${BN.sync_error?`<div class="warn">⚠ ${esc(BN.sync_error)}</div>`:''}
   <div class="chips" data-t="chips">${['Сегодня','Неделя','Месяц'].map(c=>`<button class="${!custom&&c===p2pPeriod?'on':''}" onclick="custom=null;p2pPeriod='${c}';render()">${c}</button>`).join('')}<button class="${custom?'on':''}" onclick="openCal()">${custom?perLabel()+`<span class="xr" role="button" aria-label="Сбросить период" onclick="event.stopPropagation();resetPer()">✕</span>`:'📅 Период'}</button></div>
-  <div class="card" data-t="profit" style="position:relative"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div class="lb">Чистая прибыль · ${perLabel()}</div>${(st(key)||{}).fifo?`<button class="pmc" onclick="PMO=!PMO;hap();render()" aria-label="Способ расчёта прибыли">${PMN[PM]} ${PMO?'▴':'▾'}</button>${PMO?`<div class="pmd">${['bd','avg','fifo'].map(m=>`<button class="${PM===m?'on':''}" onclick="PMO=false;setPM('${m}')"><span>${PMN[m]}</span><span>${PM===m?'✓':''}</span></button>`).join('')}</div>`:''}`:''}</div><div class="big">${loading?'<span class="spin"></span>':D.na?'—':sgn(D.profit)+' ₴'}</div><div class="lb">${D.na?'пока не посчитать — см. ниже':(PM==='bd'&&bdx?(D.usdt>=0?'+':'−')+usd2(Math.abs(D.usdt))+' USDT':'≈ '+fmt(D.usdt)+' USDT')+' · '+D.cmp}</div>
+  <div class="card" data-t="profit" style="position:relative"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div class="lb">Чистая прибыль · ${perLabel()}</div>${(st(key)||{}).fifo?`<button class="pmc" onclick="togglePM(this)" aria-label="Способ расчёта прибыли">${PMN[PM]} ▾</button>`:''}</div><div class="big">${loading?'<span class="spin"></span>':D.na?'—':sgn(D.profit)+' ₴'}</div><div class="lb">${D.na?'пока не посчитать — см. ниже':(PM==='bd'&&bdx?(D.usdt>=0?'+':'−')+usd2(Math.abs(D.usdt))+' USDT':'≈ '+fmt(D.usdt)+' USDT')+' · '+D.cmp}</div>
   <div class="g3"><div><span class="lb">Оборот</span><b>${D.turn}</b></div><div><span class="lb">Ордеров</span><b>${fmt(D.ord)}</b></div><div><span class="lb">Спред</span><b>${D.spr}</b></div></div>
   <div class="g3" data-t="rates"><div><span class="lb">↓ Купил по</span><b>${D.buy} ₴</b></div><div><span class="lb">↑ Продал по</span><b>${D.sell} ₴</b></div><div></div></div></div>
   ${bdx}${stockCard(key)}
