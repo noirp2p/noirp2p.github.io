@@ -325,8 +325,8 @@ const RC={bank:'gov',code:'',busy:false};
 const RC_URL={gov:'https://check.gov.ua/',privat:'https://privatbank.ua/check'};
 function loadJs(src){ return new Promise((ok,no)=>{ if(document.querySelector('script[src="'+src+'"]')) return ok(); const e=document.createElement('script'); e.src=src; e.onload=ok; e.onerror=()=>no(new Error('load '+src)); document.head.appendChild(e) }) }
 // кириллица, похожая на латиницу, → латиница (OCR часто путает), тире разных видов → «-»
-const LAT={'А':'A','В':'B','Е':'E','К':'K','М':'M','Н':'H','О':'O','Р':'P','С':'C','Т':'T','Х':'X','У':'Y','І':'I','З':'3','Ѕ':'S','Ј':'J','Ԛ':'Q','Ԝ':'W','Ь':'B'};
-const latin = t => (t||'').toUpperCase().replace(/[А-ЯІЇЄҐЅЈԚԜ]/g,c=>LAT[c]||c).replace(/[‐-―−]/g,'-');
+const LAT={')':'J','|':'I','$':'S','А':'A','В':'B','Е':'E','К':'K','М':'M','Н':'H','О':'O','Р':'P','С':'C','Т':'T','Х':'X','У':'Y','І':'I','З':'3','Ѕ':'S','Ј':'J','Ԛ':'Q','Ԝ':'W','Ь':'B'};
+const latin = t => (t||'').toUpperCase().replace(/[А-ЯІЇЄҐЅЈԚԜ)|$]/g,c=>LAT[c]||c).replace(/[‐-―−]/g,'-');
 // шрифт Привата: распознавание видит мелкую 8 как B, а D как 0 → при споре двух прочтений берём 8 и D (17.12)
 const PV_TIE={'8B':'8','0D':'D','0O':'0'};
 function rcFind(text){ const t=latin(text);
@@ -365,19 +365,46 @@ async function rcFile(f){ if(!f||RC.busy) return;
       for(let i=1;i<=Math.min(doc.numPages,2);i++){ const tc=await(await doc.getPage(i)).getTextContent(); text+=tc.items.map(x=>x.str).join(' ')+'\n' }
       if(!rcFind(text).code){ const pg=await doc.getPage(1), vp=pg.getViewport({scale:3}), cv=document.createElement('canvas'); cv.width=vp.width; cv.height=vp.height;
         await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise; text+='\n'+await rcOcr(cv) } }
-    else text=await rcOcr(await rcImg(f));
+    else { const cv=await rcImg(f), d=await rcOcr(cv, true); text=d.text;
+      const r0=rcFind(text); if(!/^P24/.test(r0.code)){ const c=await rcRefine(cv, d, r0.code); if(c){ RC.bank=r0.privat?'privat':'gov'; RC.unsure=false; rcShow(c, true); RC.busy=false; return } } }
     const r=rcFind(text); RC.bank=r.privat?'privat':'gov'; RC.unsure=!!r.unsure; rcShow(r.code, true) }
   catch(e){ console.error(e); rcStatus('😕 Не получилось прочитать файл. Попробуйте другой скриншот или PDF.') }
   RC.busy=false }
 function rcImg(f){ return new Promise((ok,no)=>{ const im=new Image(); im.onload=()=>{ const k=im.width<1400?Math.min(3,1400/im.width):1, cv=document.createElement('canvas');
   cv.width=im.width*k; cv.height=im.height*k; const c=cv.getContext('2d'); c.imageSmoothingQuality='high'; c.drawImage(im,0,0,cv.width,cv.height); URL.revokeObjectURL(im.src); ok(cv) }; im.onerror=no; im.src=URL.createObjectURL(f) }) }
-async function rcOcr(cv){ rcStatus('⏳ Загружаю распознавание… (первый раз чуть дольше)');
+async function rcOcr(cv, full){ rcStatus('⏳ Загружаю распознавание… (первый раз чуть дольше)');
   await loadJs('lib/tesseract.min.js');
   if(!RC.w) RC.w=await Tesseract.createWorker(['ukr','eng'],1,{workerPath:'lib/worker.min.js',corePath:'lib/core',langPath:'lib/lang',gzip:true,
     logger:m=>{ if(m.status==='recognizing text') rcStatus('🔎 Ищу код на чеке… '+Math.round(m.progress*100)+'%') }});
-  rcStatus('🔎 Ищу код на чеке…'); return (await RC.w.recognize(cv)).data.text }
+  rcStatus('🔎 Ищу код на чеке…'); const d=(await RC.w.recognize(cv,{},full?{blocks:true}:{})).data; return full?d:d.text }
+// Второе чтение (21.12): вырезаем слово с кодом XXXX-XXXX-XXXX-XXXX, увеличиваем, читаем только латиницу+цифры (2 масштаба)
+// и голосуем по каждому знаку вместе с первым чтением — так меньше путаницы O/0, I/1, B/8, J/) и лишних знаков.
+async function rcRefine(cv, d, first){
+  // строка, где слова с тире вместе дают ≥3 тире: берём рамку от первого такого слова до последнего (код мог разбиться на 2 слова)
+  const hit=[]; (d.blocks||[]).forEach(b=>(b.paragraphs||[]).forEach(p=>(p.lines||[]).forEach(l=>{
+    const ws=(l.words||[]).filter(w=>/-/.test(w.text)&&/[A-Za-zА-Яа-я0-9]/.test(w.text)); const t=ws.map(w=>w.text).join('');
+    if(ws.length&&(t.match(/-/g)||[]).length>=2&&t.length>=13&&t.length<=30) hit.push({raw:t,bbox:{x0:Math.min(...ws.map(w=>w.bbox.x0)),x1:Math.max(...ws.map(w=>w.bbox.x1)),
+      y0:Math.min(...ws.map(w=>w.bbox.y0)),y1:Math.max(...ws.map(w=>w.bbox.y1))}}) })));
+  if(!hit.length) return '';
+  rcStatus('🔎 Перепроверяю код…');
+  if(!RC.w2){ RC.w2=await Tesseract.createWorker(['eng'],1,{workerPath:'lib/worker.min.js',corePath:'lib/core',langPath:'lib/lang',gzip:true});
+    await RC.w2.setParameters({tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-',tessedit_pageseg_mode:'7'}) }
+  const cands=[]; if(first) cands.push(first);
+  hit.forEach(h=>h.raw&&cands.push(h.raw));
+  for(const w of hit.slice(0,2)){ const bb=w.bbox, h=bb.y1-bb.y0, pad=Math.round(h*0.35);
+    for(const H of [56,80]){ const k=H/Math.max(h,1), sw=bb.x1-bb.x0+2*pad, sh=h+2*pad, c=document.createElement('canvas');
+      c.width=Math.round(sw*k); c.height=Math.round(sh*k); const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height);
+      x.imageSmoothingQuality='high'; x.filter='grayscale(1) contrast(1.6)'; x.drawImage(cv,bb.x0-pad,bb.y0-pad,sw,sh,0,0,c.width,c.height);
+      cands.push((await RC.w2.recognize(c)).data.text) } }
+  // голосование по группам: у каждого чтения берём 4 группы; группа из 4 знаков — голос по каждому знаку, 5 знаков — запасной вариант
+  const G=[[],[],[],[]];
+  cands.forEach(c=>{ const g=latin(c).replace(/[^A-Z0-9-]/g,'').split('-').filter(Boolean); if(g.length!==4) return; g.forEach((x,i)=>G[i].push(x)) });
+  if(G.some(g=>!g.length)) return '';
+  const out=G.map(g=>{ const four=g.filter(x=>x.length===4); if(!four.length){ const x=g[0]; return x.length>4?x.replace(/(.)\1/,'$1').slice(0,4):'' }
+    let r=''; for(let i=0;i<4;i++){ const n={}; four.forEach(x=>n[x[i]]=(n[x[i]]||0)+1); r+=Object.keys(n).sort((a,b)=>n[b]-n[a])[0] } return r });
+  const code=out.join('-'); return /^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/.test(code)&&/[A-Z]/.test(code)&&/\d/.test(code)?code:'' }
 function rcShow(code, auto){ RC.code=code; const o=$('#rcOut'); if(!o) return;
-  o.innerHTML=(auto?(code?`<div class="rcs ok">✅ Код найден${RC.bank==='privat'?' · ПриватБанк':''}. Сверьте его с чеком.</div>`+(/^P24/.test(code)&&RC.unsure?`<div class="rcs">⚠️ На скриншоте мелкий шрифт: сверьте буквы <b>8/B</b> и <b>0/D</b>. Точнее всего PDF: в Приват24 «Поділитись» → сохранить PDF.</div>`:'')
+  o.innerHTML=(auto?(code?`<div class="rcs ok">✅ Код найден${RC.bank==='privat'?' · ПриватБанк':''}. Сверьте его с чеком.</div>`+(/^[A-Z0-9]{4}-/.test(code)&&/[O0I1]/.test(code)?`<div class="rcs">⚠️ Сверьте выделенные знаки с чеком — их легко спутать (буква O и цифра 0, буква I и цифра 1):<div style="font:700 20px ui-monospace,Menlo,monospace;letter-spacing:2px;margin-top:6px;text-align:center">${code.replace(/[O0I1]/g,c=>`<span style="background:var(--P);border-radius:4px;padding:0 2px">${c}</span>`)}</div><div style="font-size:12px;margin-top:4px;text-align:center">O — буква, 0 — цифра · I — буква, 1 — цифра</div></div>`:'')+(/^P24/.test(code)&&RC.unsure?`<div class="rcs">⚠️ На скриншоте мелкий шрифт: сверьте буквы <b>8/B</b> и <b>0/D</b>. Точнее всего PDF: в Приват24 «Поділитись» → сохранить PDF.</div>`:'')
       :`<div class="rcs">❌ Код не найден. Загрузите скриншот чека целиком и крупнее или PDF — либо впишите код сам.</div>`):'')+
    `<input class="fld rcc" id="rcCode" value="${esc(code)}" placeholder="XXXX-XXXX-XXXX-XXXX или P24A…" autocapitalize="characters" autocomplete="off" maxlength="24" oninput="rcType(this)">
     <div id="rcErr" class="lb" style="color:var(--T);text-align:center;min-height:16px;margin-top:4px"></div>
