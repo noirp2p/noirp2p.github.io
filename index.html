@@ -116,6 +116,13 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .it{display:flex;align-items:center;gap:12px;padding:10px 14px 10px 10px;border-top:1px solid #f0eadf;width:100%;text-align:left}.it:first-child{border-top:0}.it b{font-size:14px}.it small{display:block;font-size:12px;opacity:.55}
 .ie{width:34px;height:34px;border-radius:11px;background:var(--G);display:flex;align-items:center;justify-content:center;font-size:16px;flex:none}.ir{opacity:.4;font-size:20px;margin-left:auto}
 .it.pk{background:var(--P)}
+.edh{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:800}.edh .ch{white-space:nowrap}
+.edp{font-size:14px;line-height:1.45;color:#e4dccd;margin-top:8px}.lt .edp{color:#6f665b}
+.edl{display:flex;gap:10px;font-size:14px;line-height:1.35;margin-top:9px}.edl>b{width:14px;flex:none;text-align:center}
+.edn{display:flex;width:100%;text-align:left;gap:12px;align-items:center;padding:14px 16px}.edn .ie{width:44px;height:44px;border-radius:14px;font-size:21px}.edt{flex:1;min-width:0}.edt b{font-size:16px}.edt .lb{display:block;margin-top:3px;line-height:1.35}.edn .ch,.edn>b{white-space:nowrap}
+.edx{margin-top:8px;padding:10px 14px}.edx .ie{font-weight:800;font-size:18px;color:var(--P)}.edx.on{box-shadow:0 0 0 2px var(--P)}.edr{width:24px;height:24px;border-radius:50%;border:2px solid #ddd3c2;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;flex:none}.on .edr{background:var(--P);border-color:var(--P)}
+.edg{display:flex;gap:10px;margin-top:12px}.edg button{flex:1;text-align:left;background:#454545;border:1.5px solid transparent;border-radius:16px;padding:12px;color:var(--C)}.edg .on{border-color:var(--P)}.edg b{font-size:14px;display:block}.edg .lb{display:block;margin-top:3px}.edg .pr{margin-top:8px}.edg .on .pr{color:var(--P)}
+.edv{display:block;width:100%;text-align:left;padding:0;overflow:hidden}.edc{height:170px;background:linear-gradient(135deg,#4a4444,#2b2b2b);display:flex;align-items:center;justify-content:center}.edc i{font-style:normal;width:62px;height:62px;border-radius:50%;background:var(--P);color:var(--G);display:flex;align-items:center;justify-content:center;font-size:24px;padding-left:5px}.edb{display:block;padding:14px 16px}.edb b{display:block;font-size:17px;margin-top:2px}
 .sw{width:46px;height:28px;border-radius:14px;background:#d8cfc0;position:relative;flex:none;margin-left:auto;transition:background .2s}.sw i{position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:left .2s}.sw.on{background:var(--P)}.sw.on i{left:21px}
 .del{display:block;margin:16px auto 0;color:var(--T);font-weight:700;font-size:14px}
 .ch{font-size:12px;font-weight:700;padding:5px 9px;border-radius:10px;background:#4a4a4a}.ch.pk{background:var(--P);color:var(--G)}
@@ -247,7 +254,7 @@ const hhmm = ts => { const d=new Date(ts); return pad2(d.getHours())+':'+pad2(d.
 
 const IC = {home:'<path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',p2p:'<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
 fin:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M16 12.5h2M3 10h18"/>',rat:'<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/>',
-pro:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',adm:'<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>'};
+pro:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',adm:'<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',edu:'<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11.5V16c0 1.5 3 3 6 3s6-1.5 6-3v-4.5M22 9v5"/>'};
 const svg = (k,s=24) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
 const TABS = [['home','Home'],['p2p','P2P'],['fin','Финансы'],['rat','Рейтинг'],['pro','Профиль']];
 
@@ -652,12 +659,56 @@ function vPro(){
    <button class="it" onclick="tog('showRating',true)"><span class="ie">🏆</span><span><b>Показывать меня в рейтинге</b><small>${store.get('showRating',true)?'другие видят ваш ник и очки':'очки копятся, но другим вас не видно'}</small></span>${sw('showRating',true)}</button>
    <button class="it" onclick="tog('notif',true)"><span class="ie">🔔</span><b>Уведомления</b>${sw('notif',true)}</button>
    <button class="it" onclick="openStart()"><span class="ie">💰</span><span><b>Мой бюджет</b><small>${(BN.start_uah||BN.start_usdt)?(budgetNow()?'сейчас '+fmt(Math.round(budgetNow().now))+' ₴ · было ':'')+fmt(Math.round((BN.start_uah||0)+(BN.start_usdt||0)*(BN.start_price||0)))+' ₴'+(BN.profit_from?' · с '+new Date(BN.profit_from).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}):'')+' · сбросить':'не указан · ввести'}</small></span><span class="ir">›</span></button></div>
+  ${BN.admin?`<div class="gt">Управление</div><div class="grp"><button class="it" onclick="go('adm')"><span class="ie">🛠</span><span><b>Админ панель</b><small>видна только вам</small></span><span class="ir">›</span></button></div>`:''}
   <div class="gt">Помощь</div><div class="grp" data-t="help">
    <button class="it" onclick="resetTours()"><span class="ie">🎓</span><b>Пройти обучение заново</b><span class="ir">›</span></button>
-   <button class="it pk" onclick="openLink('https://t.me/Stanshab')"><span class="ie">⭐</span><span><b>Платная консультация</b><small>лично со Станиславом в Telegram</small></span><span class="ir">›</span></button>
    <button class="it" onclick="openLink('https://t.me/Stanshab')"><span class="ie">💬</span><span><b>Есть вопросы? Пишите Станиславу</b><small>@Stanshab</small></span><span class="ir">›</span></button></div>
   <div class="card lt" style="margin-top:10px;padding:12px 14px;font-size:13px;line-height:1.45">⚠️ <b>Осторожно, мошенники.</b> У Станислава <b>только один</b> аккаунт в Telegram — <b>@Stanshab</b>. Мошенники могут писать вам с похожих ников (например, @Stanshab_, @Stannshab, @Stanshab_support) и выдавать себя за него.<br>Станислав <b>никогда</b> не просит пароли, коды из SMS, или ваши API-ключи Binance. <b>Подписку оплачивайте только внутри этого бота</b> — реквизиты для оплаты показываются только здесь, в личке их не присылают. Пишите только по кнопкам в этом приложении.</div>
   <button class="del" data-t="del" onclick="delData()">Удалить мои данные</button>`;
+}
+
+// ---------- вкладка «Обучение» (25.12) ----------
+// open:false — вкладку видит только админ. Пустая цена не показывается. Урок без url — «скоро».
+const EDU={open:false, contact:'Stanshab', price:{ind:'',grp:'',binance:'',okx:'',bybit:''},
+  lessons:[['Как устроен P2P','с чего начать уже сейчас',''],['Первый ордер на Binance','аккаунт, проверка, настройки',''],['Спред и комиссии','сколько остаётся на самом деле',''],['Как не попасться мошенникам','фальшивые чеки и чужие карты','']]};
+const EDEX=[['binance','B','Binance'],['okx','O','OKX'],['bybit','Y','Bybit']];
+let EDP='', EDX='binance';
+const edPr = (k,pre='') => EDU.price[k]?pre+EDU.price[k]:'';
+const edLi = (m,t,c) => `<div class="edl"><b style="color:${c}">${m}</b><span>${t}</span></div>`;
+const edNav = (p,ic,t,s,tag) => `<button class="card lt edn" onclick="edGo('${p}')"><span class="ie">${ic}</span><span class="edt"><b>${t}</b><span class="lb">${s}</span></span>${tag?`<span class="ch pk">${tag}</span>`:''}<span class="ir">›</span></button>`;
+const edTop = () => `<div class="top"><button class="exit" onclick="edGo('')">‹ Обучение</button><div></div></div>`;
+function edGo(p){ hap(); EDP=p; window.scrollTo(0,0); render() }
+function edAsk(t){ hap(); openLink('https://t.me/'+EDU.contact+'?text='+encodeURIComponent(t)) }
+function edPlay(i){ hap(); const u=EDU.lessons[i][2]; if(!u){ toast('Видео скоро появится'); return } if(/^https:\/\/t\.me\//.test(u)) openLink(u); else if(tg&&tg.openLink) tg.openLink(u); else window.open(u) }
+function edPick(k){ hap(); EDX=k; render(true) }
+function edMer(){ edAsk('Здравствуйте! Хочу получить статус мерчанта на '+EDEX.find(x=>x[0]===EDX)[2]+'.') }
+function vEdu(){
+  if(EDP==='plans') return `${edTop()}<h1 class="ttl">P2P с Дмитрием</h1>
+  <div class="card" style="border:2px solid var(--P)"><div class="edh"><span style="font-size:21px">Индивидуально</span><span class="ch pk">⭐ Рекомендуем</span></div>
+  <div class="edp">Личный куратор работает только с вами: ведёт с первого ордера и подстраивается под ваш темп и бюджет.</div>
+  ${edLi('✓','<b>На связи практически 24/7</b>, вопрос не ждёт до завтра','var(--P)')}${edLi('✓','Разбирает именно ваши сделки и ошибки','var(--P)')}${edLi('✓','Программа и график под вас','var(--P)')}${edLi('✓','Всё внимание вам, никого не нужно ждать','var(--P)')}
+  <button class="pbtn" onclick="edAsk('Здравствуйте! Хочу индивидуальное обучение P2P с личным куратором.')">Хочу личного куратора${edPr('ind',' · ')}</button></div>
+  <div class="card lt"><div class="edh"><span style="font-size:19px">В группе</span><span class="ch" style="background:#efe8da">👥 5–10 человек</span></div>
+  <div class="edp">Групповые занятия с одним куратором на всех.</div>
+  ${edLi('+','Дешевле индивидуального','var(--G)')}${edLi('+','Учитесь и на вопросах других','var(--G)')}${edLi('−','Куратор один на всю группу, поэтому ответа иногда ждать дольше','#B5533F')}
+  <button class="gbtn" style="margin-top:14px" onclick="edAsk('Здравствуйте! Хочу записаться в группу по P2P.')">Записаться в группу${edPr('grp',' · ')}</button></div>`;
+  if(EDP==='free'){ const L=EDU.lessons; return `${edTop()}<h1 class="ttl">P2P с нуля</h1><div class="lb" style="color:#8a7f72;font-size:14px">Бесплатные видеоуроки для старта</div>
+  <button class="card edv" onclick="edPlay(0)"><span class="edc"><i>▶</i></span><span class="edb"><span class="lb">Урок 1${L[0][2]?'':' · скоро'}</span><b>${L[0][0]}</b></span></button>
+  <div class="gt">Все уроки</div><div class="grp">${L.slice(1).map((l,i)=>`<button class="it" onclick="edPlay(${i+1})"><span class="ie">${l[2]?'▶️':'⏳'}</span><span><b>${i+2}. ${l[0]}</b><small>${l[1]}</small></span><span class="ir"${l[2]?'':' style="font-size:12px"'}>${l[2]?'›':'скоро'}</span></button>`).join('')}</div>
+  <div class="card lt"><b>Хотите быстрее и с поддержкой?</b><div class="lb" style="margin-top:4px;line-height:1.4">Дмитрий проведёт вас лично или в группе.</div><button class="pbtn" style="padding:13px" onclick="edGo('plans')">Обучение с Дмитрием</button></div>` }
+  if(EDP==='mer') return `${edTop()}<h1 class="ttl">Статус мерчанта</h1>
+  <div class="card"><div class="edh"><span style="font-size:18px">Поможем стать мерчантом</span></div><div class="edp">На вашем аккаунте и по вашим документам. Мерчанту доступны значок проверенного продавца и больше возможностей для объявлений.</div></div>
+  <div class="gt">Выберите биржу</div>${EDEX.map(([k,l,n])=>`<button class="card lt edn edx${EDX===k?' on':''}" onclick="edPick('${k}')"><span class="ie">${l}</span><span class="edt"><b>${n}</b></span><b>${edPr(k)}</b><span class="edr">${EDX===k?'✓':''}</span></button>`).join('')}
+  <div class="gt">Как это проходит</div><div class="card lt" style="margin-top:0;font-size:14px;line-height:1.8">1. Проверяем, подходит ли ваш аккаунт<br>2. Готовим всё, что просит биржа<br>3. Вы подаёте заявку, мы сопровождаем</div>
+  <div style="font-size:12px;color:#8a7f72;margin:10px 6px 0">Решение о статусе принимает биржа.</div>
+  <button class="pbtn" onclick="edMer()">Оставить заявку · ${EDEX.find(x=>x[0]===EDX)[2]}</button>`;
+  return `${topBar()}<h1 class="ttl">Обучение</h1>
+  <div class="card"><div style="display:flex;gap:14px;align-items:center"><div class="av" style="width:56px;height:56px;font-size:24px">Д</div><div><div class="lb">Главный курс</div><div style="font-size:21px;font-weight:800;margin-top:2px">P2P с Дмитрием</div></div></div>
+  <div class="edp" style="margin-top:12px">Живое обучение с куратором: один на один или в небольшой группе.</div>
+  <div class="edg"><button class="on" onclick="edGo('plans')"><b>Индивидуально</b><span class="lb">личный куратор</span>${edPr('ind')?`<b class="pr">${edPr('ind')}</b>`:''}</button><button onclick="edGo('plans')"><b>В группе</b><span class="lb">5–10 человек</span>${edPr('grp')?`<b class="pr">${edPr('grp')}</b>`:''}</button></div>
+  <button class="pbtn" onclick="edGo('plans')">Выбрать формат</button></div>
+  ${edNav('free','🎬','P2P с нуля','Видеоуроки: как стартовать уже сейчас','бесплатно')}
+  ${edNav('mer','🏅','Статус мерчанта','Поможем получить на Binance, OKX и Bybit','')}`;
 }
 
 // ---------- заглушка: бан или техработы ----------
@@ -896,12 +947,12 @@ function resetPer(){ hap(); custom=null; p2pPeriod='Неделя'; if($('#sheet'
 
 // ---------- мини-обучение ----------
 const TOURS={
-  adm:{t:'Админ панель',p:'Видна только вам: статистика, техработы, рассылка и управление пользователями',s:[['ast','Статистика: сколько людей в боте, новые и кто заходит каждый день'],['nav','Вкладка «Админ» есть только у вас — другие её не видят']]},
+  adm:{t:'Админ панель',p:'Видна только вам: статистика, техработы, рассылка и управление пользователями',s:[['ast','Статистика: сколько людей в боте, новые и кто заходит каждый день'],['nav','Админ панель открывается из «Профиля», другие её не видят']]},
  home:{t:'Home',p:'Главный экран: всё самое важное о вашем P2P за день',s:[['hello','Здесь ваше имя и аватарка из Telegram'],['today','Прибыль за сегодня, оборот и количество ордеров'],['week','Прибыль за неделю и ваш средний спред'],['check','Проверка чека: загрузите скриншот или PDF квитанции (или вставьте картинку) — код найдётся сам, а кнопка откроет сайт проверки: check.gov.ua или ПриватБанк'],['chart','Подключите Binance — и бот сам начнёт считать прибыль, а здесь появится график'],['nav','Меню: отсюда переходите во все разделы']]},
  p2p:{t:'P2P',p:'Ваши ордера Binance: прибыль, оборот и спред',s:[['chips','Выберите период: сегодня, неделя, месяц или свой в календаре'],['profit','Чистая прибыль за период, оборот, ордера и спред. Кнопка справа — способ подсчёта: Бездроп, Средняя или FIFO'],['rates','Средний курс покупки и продажи USDT'],['bars','Прибыль по дням — лучший день подсвечен розовым'],['orders','Все ордера из Binance с фильтром покупка / продажа'],['check','Проверка чека: скриншот или PDF квитанции → код найдётся сам → проверка на check.gov.ua или сайте ПриватБанка']]},
  fin:{t:'Финансы',p:'Личные доходы и расходы в одном месте',s:[['total','Итог за месяц: сколько пришло и сколько ушло'],['list','Все записи по дням. Прибыль из P2P попадает сюда сама'],['fab','Нажмите «＋», чтобы добавить расход или доход']]},
  rat:{t:'Рейтинг',p:'Годовой рейтинг пользователей Noir P2P',s:[['season','Сезон длится год и обнуляется 1 января'],['podium','Тройка лидеров сезона — места пока свободны'],['mine','Ваше место и сколько очков до следующего']]},
- pro:{t:'Профиль',p:'Ваш аккаунт, Binance и настройки',s:[['pcard','Ваше место в рейтинге и серия заходов'],['bin','Подключение Binance — ключ только для чтения'],['set','Настройки: рейтинг, уведомления и ваш бюджет'],['help','Обучение и платная консультация'],['del','Здесь можно удалить все свои данные']]}};
+ pro:{t:'Профиль',p:'Ваш аккаунт, Binance и настройки',s:[['pcard','Ваше место в рейтинге и серия заходов'],['bin','Подключение Binance — ключ только для чтения'],['set','Настройки: рейтинг, уведомления и ваш бюджет'],['help','Подсказки по боту и связь со Станиславом'],['del','Здесь можно удалить все свои данные']]}};
 let T=null;
 function startTour(k){ if(store.get('tour_'+k)) return; const d=TOURS[k]; if(!d) return; T={k,i:-1,d}; $('#tour').classList.add('on'); $('#spot').style.display='none'; $('#tip').style.display='none';
   const ib=$('#intro'); ib.style.display='flex'; ib.innerHTML=`<div class="ic">${svg(k,64)}</div><h2>${d.t}</h2><div class="ln"></div><p>${d.p}</p><button onclick="tourNext()">Начать</button>`; }
@@ -930,14 +981,14 @@ function countUp(){ document.querySelectorAll('.cnt').forEach(e=>{ const v=+e.da
 // ---------- навигация ----------
 let tab = 'home';
 function render(quiet){
-  $('#app').innerHTML = `<div class="view${quiet===true?' q':''}">${(BLOCK?vBlock:({home:vHome,p2p:vP2P,fin:vFin,rat:vRat,pro:vPro,adm:vAdm})[tab])()}</div>`;
+  $('#app').innerHTML = `<div class="view${quiet===true?' q':''}">${(BLOCK?vBlock:({home:vHome,p2p:vP2P,fin:vFin,rat:vRat,pro:vPro,adm:vAdm,edu:vEdu})[tab])()}</div>`;
   [...$('.view').children].forEach((c,i)=>c.style.animationDelay=Math.min(i,10)*60+'ms'); if(quiet!==true) countUp();
-  $('#nav').innerHTML = (BN.admin?TABS.concat([['adm','Админ']]):TABS).map(([k,l])=>`<button class="ni ${k===tab?'on':''}" onclick="go('${k}')">${svg(k)}<span>${l}</span></button>`).join('');
+  $('#nav').innerHTML = (EDU.open||BN.admin?[...TABS.slice(0,3),['edu','Обучение'],...TABS.slice(3)]:TABS).map(([k,l])=>`<button class="ni ${k===tab||(k==='pro'&&tab==='adm')?'on':''}" onclick="go('${k}')">${svg(k)}<span>${l}</span></button>`).join('');
   document.querySelectorAll('.fabs').forEach(e=>e.remove());
   if (tab==='fin') document.body.insertAdjacentHTML('beforeend','<div class="fabs"><button class="fb" onclick="openSheet()">＋</button></div>');
   if (tab==='p2p' && custom){ const c=$('.chips'); if(c) c.scrollLeft=c.scrollWidth }
 }
-function go(k,force){ if(k===tab&&!force) return; tab=k; hap(); window.scrollTo(0,0); render(); setTimeout(()=>startTour(k),450) }
+function go(k,force){ if(k===tab&&!force&&!(k==='edu'&&EDP)) return; tab=k; EDP=''; hap(); window.scrollTo(0,0); render(); setTimeout(()=>startTour(k),450) }
 $('#dim').onclick = closeSheet;
 function loadMe(){ if(!API){ BN.offline=true; return }
   api('/api/me?tz='+new Date().getTimezoneOffset()).then(async j=>{ BLOCK=null; Object.assign(BN,j,{loaded:true,offline:false}); if(j.profile){ setProf(await migrate(j.profile)); loadTx().catch(()=>{}) } }).catch(e=>{ if(e.status===503||e.status===403&&/закрыт/.test(e.message)) BLOCK={ic:e.status===503?'🛠':'🚫',t:e.message}; else { BN.offline=true; BN.offErr=e.net?'нет сети до сервера':(e.message||'')+(e.status?' (код '+e.status+')':'') } })
