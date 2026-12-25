@@ -942,7 +942,7 @@ function drawCal(){ const y=cal.m.getFullYear(), m=cal.m.getMonth(), first=(new 
   <div class="calh"><button onclick="cal.m=new Date(${y},${m-1},1);drawCal()">‹</button><b>${MON[m][0].toUpperCase()+['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'][m].slice(1)} ${y}</b><button ${y===TODAY.getFullYear()&&m===TODAY.getMonth()?'disabled style="opacity:.3"':''} onclick="cal.m=new Date(${y},${m+1},1);drawCal()">›</button></div>
   <div class="cal">${cells.replace(/<i><\/i>/g,'<span></span>')}</div><button class="gbtn" ${cal.a&&cal.b?'':'disabled style="opacity:.4"'} onclick="applyCal()">Применить</button>${cal.a||custom?`<button style="display:block;width:100%;padding:13px;margin-top:6px;font-weight:700;font-size:15px;opacity:.65" onclick="resetPer()">Сбросить период</button>`:''}` }
 function pickDay(ts){ hap(); const t=new Date(ts); if(!cal.a||cal.b){cal.a=t;cal.b=null} else if(t<cal.a){cal.b=cal.a;cal.a=t} else cal.b=t; drawCal() }
-function applyCal(){ custom={a:cal.a,b:cal.b}; closeSheet(); render() }
+function applyCal(){ custom={a:cal.a,b:cal.b}; closeSheet(); render(); const c=$('.chips'); if(c) c.scrollLeft=c.scrollWidth }
 function resetPer(){ hap(); custom=null; p2pPeriod='Неделя'; if($('#sheet').classList.contains('on')) closeSheet(); render() }
 
 // ---------- мини-обучение ----------
@@ -980,13 +980,26 @@ function countUp(){ document.querySelectorAll('.cnt').forEach(e=>{ const v=+e.da
 
 // ---------- навигация ----------
 let tab = 'home';
+// меняем на странице только то, что изменилось: без мигания и перезагрузки вида
+function morph(a,b){
+  if(a.nodeType!==b.nodeType||a.nodeName!==b.nodeName){ a.replaceWith(b); return }
+  if(a.nodeType!==1){ if(a.nodeValue!==b.nodeValue) a.nodeValue=b.nodeValue; return }
+  for(const {name} of [...a.attributes]) if(!b.hasAttribute(name)) a.removeAttribute(name);
+  for(const {name,value} of [...b.attributes]) if(a.getAttribute(name)!==value){ a.setAttribute(name,value); if(name==='value') a.value=value }
+  const x=[...a.childNodes], y=[...b.childNodes];
+  y.forEach((n,i)=>x[i]?morph(x[i],n):a.appendChild(n)); x.slice(y.length).forEach(n=>n.remove());
+}
+const SEEN={}; let SCR='';   // вкладки, которые уже показывали с анимацией; текущий экран
 function render(quiet){
-  $('#app').innerHTML = `<div class="view${quiet===true?' q':''}">${(BLOCK?vBlock:({home:vHome,p2p:vP2P,fin:vFin,rat:vRat,pro:vPro,adm:vAdm,edu:vEdu})[tab])()}</div>`;
-  [...$('.view').children].forEach((c,i)=>c.style.animationDelay=Math.min(i,10)*60+'ms'); if(quiet!==true) countUp();
-  $('#nav').innerHTML = (EDU.open||BN.admin?[...TABS.slice(0,3),['edu','Обучение'],...TABS.slice(3)]:TABS).map(([k,l])=>`<button class="ni ${k===tab||(k==='pro'&&tab==='adm')?'on':''}" onclick="go('${k}')">${svg(k)}<span>${l}</span></button>`).join('');
-  document.querySelectorAll('.fabs').forEach(e=>e.remove());
-  if (tab==='fin') document.body.insertAdjacentHTML('beforeend','<div class="fabs"><button class="fb" onclick="openSheet()">＋</button></div>');
-  if (tab==='p2p' && custom){ const c=$('.chips'); if(c) c.scrollLeft=c.scrollWidth }
+  const scr=BLOCK?'block':tab+':'+EDP, same=scr===SCR&&!!$('.view'); if(same||SEEN[tab]) quiet=true; if(!BLOCK) SEEN[tab]=1; SCR=scr;
+  const html=`<div class="view${quiet===true?' q':''}">${(BLOCK?vBlock:({home:vHome,p2p:vP2P,fin:vFin,rat:vRat,pro:vPro,adm:vAdm,edu:vEdu})[tab])()}</div>`;
+  if(same){ const t=document.createElement('template'); t.innerHTML=html; morph($('.view'),t.content.firstChild) } else $('#app').innerHTML=html;
+  if(quiet!==true){ [...$('.view').children].forEach((c,i)=>c.style.animationDelay=Math.min(i,10)*60+'ms'); countUp() }
+  const nav = (EDU.open||BN.admin?[...TABS.slice(0,3),['edu','Обучение'],...TABS.slice(3)]:TABS).map(([k,l])=>`<button class="ni ${k===tab||(k==='pro'&&tab==='adm')?'on':''}" onclick="go('${k}')">${svg(k)}<span>${l}</span></button>`).join('');
+  const nt=document.createElement('div'); nt.innerHTML=nav; nt.className='in'; nt.id='nav'; morph($('#nav'),nt);
+  if (tab!=='fin') document.querySelectorAll('.fabs').forEach(e=>e.remove());
+  else if (!$('.fabs')) document.body.insertAdjacentHTML('beforeend','<div class="fabs"><button class="fb" onclick="openSheet()">＋</button></div>');
+  if (tab==='p2p' && custom && !same){ const c=$('.chips'); if(c) c.scrollLeft=c.scrollWidth }
 }
 function go(k,force){ if(k===tab&&!force&&!(k==='edu'&&EDP)) return; tab=k; EDP=''; hap(); window.scrollTo(0,0); render(); setTimeout(()=>startTour(k),450) }
 $('#dim').onclick = closeSheet;
