@@ -176,7 +176,7 @@ button{touch-action:manipulation;font:inherit;color:inherit;border:0;background:
 <div id="splash"><svg width="150" height="150" viewBox="0 0 150 150"><circle cx="75" cy="75" r="70" fill="none" stroke="#CCBAAA" stroke-width="2"/><text x="75" y="92" text-anchor="middle" font-family="Georgia,serif" font-size="52" fill="#F9F5E9">N</text><circle cx="118" cy="38" r="6" fill="#F2C6CC" style="stroke-dasharray:none;animation:none"/></svg><h1>Noir P2P</h1><p>ваш P2P под контролем</p></div>
 <script>
 // ---------- сам проверяет, вышла ли новая версия (Telegram любит держать старую). VER меняет ./release.sh ----------
-const VER='1798279676';
+const VER='1798279920';
 (async()=>{ try{ const v=(await (await fetch('version.txt?t='+Date.now(),{cache:'no-store'})).text()).trim();
   if(!/^\d+$/.test(v)||v===VER||sessionStorage.getItem('ver')===v) return;
   await fetch(location.pathname+location.search,{cache:'reload'}); sessionStorage.setItem('ver',v);
@@ -679,7 +679,7 @@ const EDEX=[['binance','B','Binance'],['okx','O','OKX'],['bybit','Y','Bybit']];
 let EDP='', EDX='binance';
 const edPr = (k,pre='') => EDU.price[k]?pre+EDU.price[k]:'';
 const edLi = (m,t,c) => `<div class="edl"><b style="color:${c}">${m}</b><span>${t}</span></div>`;
-const edNav = (p,ic,t,s,tag) => `<button class="card lt edn" onclick="edGo('${p}')"><span class="ie">${ic}</span><span class="edt"><b>${t}</b><span class="lb">${s}</span></span>${tag?`<span class="ch pk">${tag}</span>`:''}<span class="ir">›</span></button>`;
+const edNav = (p,ic,t,s,tag) => `<button class="card lt edn" data-t="ed${p[0]}" onclick="edGo('${p}')"><span class="ie">${ic}</span><span class="edt"><b>${t}</b><span class="lb">${s}</span></span>${tag?`<span class="ch pk">${tag}</span>`:''}<span class="ir">›</span></button>`;
 const edTop = () => `<div class="top"><button class="exit" onclick="edGo('')">‹ Обучение</button><div></div></div>`;
 function edGo(p){ hap(); EDP=p; window.scrollTo(0,0); render() }
 function edAsk(t){ hap(); openLink('https://t.me/'+EDU.contact+'?text='+encodeURIComponent(t)) }
@@ -709,7 +709,7 @@ function vEdu(){
   <div style="font-size:12px;color:#8a7f72;margin:10px 6px 0">Решение о статусе принимает биржа.</div>
   <button class="pbtn" onclick="edMer()">Оставить заявку · ${EDEX.find(x=>x[0]===EDX)[2]}</button>`;
   return `${topBar()}<h1 class="ttl">Обучение</h1>
-  <div class="card"><div style="display:flex;gap:14px;align-items:center"><div class="av" style="width:56px;height:56px;font-size:24px">Д</div><div><div class="lb">Главный курс</div><div style="font-size:21px;font-weight:800;margin-top:2px">P2P с Дмитрием</div></div></div>
+  <div class="card" data-t="edc"><div style="display:flex;gap:14px;align-items:center"><div class="av" style="width:56px;height:56px;font-size:24px">Д</div><div><div class="lb">Главный курс</div><div style="font-size:21px;font-weight:800;margin-top:2px">P2P с Дмитрием</div></div></div>
   <div class="edp" style="margin-top:12px">Живое обучение с куратором: один на один или в небольшой группе. Выберите формат:</div>
   <div class="edg"><button onclick="edGo('ind')"><b>Индивидуально<i>›</i></b><span class="lb">личный куратор</span>${edPr('ind')?`<b class="pr">${edPr('ind')}</b>`:''}</button><button onclick="edGo('grp')"><b>В группе<i>›</i></b><span class="lb">5–10 человек</span>${edPr('grp')?`<b class="pr">${edPr('grp')}</b>`:''}</button></div></div>
   ${edNav('free','🎬','P2P с нуля','Видеоуроки: как стартовать уже сейчас','бесплатно')}
@@ -956,6 +956,7 @@ const TOURS={
  home:{t:'Home',p:'Главный экран: всё самое важное о вашем P2P за день',s:[['hello','Здесь ваше имя и аватарка из Telegram'],['today','Прибыль за сегодня, оборот и количество ордеров'],['week','Прибыль за неделю и ваш средний спред'],['check','Проверка чека: загрузите скриншот или PDF квитанции (или вставьте картинку) — код найдётся сам, а кнопка откроет сайт проверки: check.gov.ua или ПриватБанк'],['chart','Подключите Binance — и бот сам начнёт считать прибыль, а здесь появится график'],['nav','Меню: отсюда переходите во все разделы']]},
  p2p:{t:'P2P',p:'Ваши ордера Binance: прибыль, оборот и спред',s:[['chips','Выберите период: сегодня, неделя, месяц или свой в календаре'],['profit','Чистая прибыль за период, оборот, ордера и спред. Кнопка справа — способ подсчёта: Бездроп, Средняя или FIFO'],['rates','Средний курс покупки и продажи USDT'],['bars','Прибыль по дням — лучший день подсвечен розовым'],['orders','Все ордера из Binance с фильтром покупка / продажа'],['check','Проверка чека: скриншот или PDF квитанции → код найдётся сам → проверка на check.gov.ua или сайте ПриватБанка']]},
  fin:{t:'Финансы',p:'Личные доходы и расходы в одном месте',s:[['total','Итог за месяц: сколько пришло и сколько ушло'],['list','Все записи по дням. Прибыль из P2P попадает сюда сама'],['fab','Нажмите «＋», чтобы добавить расход или доход']]},
+ edu:{t:'Обучение',p:'Бесплатные уроки, курс с куратором и помощь со статусом мерчанта',s:[['edc','Главный курс с Дмитрием. Нажмите на формат, чтобы увидеть, что в него входит'],['edf','Начните отсюда: бесплатные видеоуроки для старта'],['edm','Поможем получить статус мерчанта на Binance, OKX и Bybit']]},
  rat:{t:'Рейтинг',p:'Годовой рейтинг пользователей Noir P2P',s:[['season','Сезон длится год и обнуляется 1 января'],['podium','Тройка лидеров сезона — места пока свободны'],['mine','Ваше место и сколько очков до следующего']]},
  pro:{t:'Профиль',p:'Ваш аккаунт, Binance и настройки',s:[['pcard','Ваше место в рейтинге и серия заходов'],['bin','Подключение Binance — ключ только для чтения'],['set','Настройки: рейтинг, уведомления и ваш бюджет'],['help','Подсказки по боту и связь со Станиславом'],['del','Здесь можно удалить все свои данные']]}};
 let T=null;
