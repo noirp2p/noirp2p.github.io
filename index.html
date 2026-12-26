@@ -13,7 +13,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--C);color:var(--G);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 .app{max-width:480px;margin:0 auto;min-height:100vh;position:relative;padding:calc(var(--st) + 10px) 18px calc(96px + var(--sbot))}
-button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button{touch-action:manipulation;font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .top{display:flex;justify-content:space-between;align-items:center;min-height:40px}
 .exit{display:flex;align-items:center;gap:4px;background:#fff;border:1px solid #e6ddcc;border-radius:14px;padding:8px 14px 8px 10px;font-weight:700;font-size:15px}
 .ttl{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:30px;margin:12px 0 4px}
@@ -36,7 +36,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .mk{display:grid;grid-template-columns:72px 1fr 1fr 1.2fr;gap:6px;align-items:end;padding:9px 0;border-top:1px solid rgba(204,186,170,.18)}.mk:first-child{border-top:0}.mk b{font-size:15px;align-self:center}.mk span{font-size:15px;font-weight:700}.mk small{display:block;font-size:11px;font-weight:400;color:#CCBAAA}.mk .mks{color:#F2C6CC}.mk em{font-style:normal;font-size:11px;font-weight:400;color:#CCBAAA;margin-left:4px}
 .pmd{position:absolute;right:16px;top:58px;z-index:5;background:#F9F5E9;border-radius:14px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.35);min-width:170px}
 .pmd button{display:flex;justify-content:space-between;width:100%;padding:10px 12px;border-radius:10px;color:#353535;font-size:15px;text-align:left}.pmd .on{background:#ece5d6;font-weight:700}
-.pmc{display:inline-flex;align-items:center;gap:6px;background:#F9F5E9;color:#353535;font-weight:700;font-size:13px;padding:6px 12px;border-radius:20px}
+.pmc::after{content:'';position:absolute;inset:-10px -12px}.pmc{position:relative;display:inline-flex;align-items:center;gap:6px;background:#F9F5E9;color:#353535;font-weight:700;font-size:13px;padding:6px 12px;border-radius:20px}
 .pm{display:flex;gap:2px;background:rgba(249,245,233,.1);border-radius:10px;padding:2px}.pm button{font-size:11px;padding:4px 9px;border-radius:8px;color:#CCBAAA}.pm .on{background:#F9F5E9;color:#353535;font-weight:700}
 .seg{display:flex;gap:4px;background:#efe8da;border-radius:12px;padding:3px}.seg button{font-size:12px;padding:6px 10px;border-radius:9px;opacity:.6}.seg .on{background:#fff;font-weight:700;opacity:1}
 .ord{display:flex;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid #f0ebe0}.ord:last-child{border:0}
@@ -543,14 +543,11 @@ function mkCard(){ loadMk(); const rows=(MK.d&&MK.d.rows)||[]; if(MK.d&&!rows.le
 let p2pPeriod='Неделя', p2pFilter='Все', custom=null;
 let PM='avg'; try{ const v=localStorage.getItem('pm'); if(v==='fifo'||v==='bd') PM=v }catch(e){}   // способ прибыли: средняя цена / FIFO (24.11)
 const PMN={avg:'Средняя',bd:'Бездроп',fifo:'FIFO'};   // выпадающий список способа (21.12): открывается без перерисовки страницы
-function togglePM(b){ hap(); const card=b.closest('[data-t=profit]'), open=card.querySelector('.pmd');
-  if(open){ open.remove(); b.textContent=PMN[PM]+' ▾'; return }
-  const d=document.createElement('div'); d.className='pmd';
-  d.innerHTML=['bd','avg','fifo'].map(m=>`<button class="${PM===m?'on':''}" onclick="event.stopPropagation();${PM===m?"closePM()":"setPM('"+m+"')"}"><span>${PMN[m]}</span><span>${PM===m?'✓':''}</span></button>`).join('');
-  card.appendChild(d); b.textContent=PMN[PM]+' ▴';
-  setTimeout(()=>document.addEventListener('click',closePM,{once:true}),0) }
-function closePM(){ const d=document.querySelector('.pmd'); if(d){ d.remove(); const b=document.querySelector('.pmc'); if(b) b.textContent=PMN[PM]+' ▾' } }
-function setPM(m){ hap(); PM=m; try{ localStorage.setItem('pm',m) }catch(e){} render() }
+let PMO=false;   // список способов открыт
+function togglePM(){ hap(); PMO=!PMO; render(true) }
+document.addEventListener('pointerdown',e=>{ if(PMO&&!e.target.closest('.pmc,.pmd')){ PMO=false; render(true) } });   // тап мимо — закрыть
+const pmMenu = () => PMO?`<div class="pmd">${['bd','avg','fifo'].map(m=>`<button class="${PM===m?'on':''}" onclick="setPM('${m}')"><span>${PMN[m]}</span><span>${PM===m?'✓':''}</span></button>`).join('')}</div>`:'';
+function setPM(m){ hap(); PMO=false; PM=m; try{ localStorage.setItem('pm',m) }catch(e){} render() }
 const PER = {
  'Сегодня':{profit:1240,usdt:30,cmp:'▲ 12% ко вчера',turn:'186 400 ₴',ord:47,spr:'0,58 ₴',buy:'41,08',sell:'41,66',bt:'Прибыль по часам',bl:['8:00','10:00','12:00','14:00','16:00','18:00'],bv:[90,160,240,180,330,240],best:'лучший час — 16:00'},
  'Неделя':{profit:6930,usdt:166,cmp:'▲ 18% к прошлой неделе',turn:'1,2 млн ₴',ord:312,spr:'0,57 ₴',buy:'41,05',sell:'41,62',bt:'Прибыль по дням',bl:['Пн','Вт','Ср','Чт','Пт','Сб','Вс'],bv:DAYS,best:'лучший день — Вс'},
@@ -606,9 +603,9 @@ function vP2P(){
   const badge = BN.offline ? '○ нет связи с ботом' : !BN.loaded ? '… связь с ботом' : !BN.connected ? '○ Binance не подключён' : BN.last_sync ? '● Binance · обновлено '+hhmm(BN.last_sync*1000) : '● Binance';
   return `${topBar()}<div style="display:flex;justify-content:space-between;align-items:flex-end"><h1 class="ttl" style="font-size:38px;margin-bottom:0">P2P</h1><span style="font-size:12px;background:#fff;border:1px solid #e6ddcc;border-radius:10px;padding:5px 9px;margin-bottom:6px">${badge}</span></div>${err?`<div class="warn">⚠ ${esc(err)}</div>`:''}${BN.sync_error?`<div class="warn">⚠ ${esc(BN.sync_error)}</div>`:''}
   <div class="chips" data-t="chips">${['Сегодня','Неделя','Месяц'].map(c=>`<button class="${!custom&&c===p2pPeriod?'on':''}" onclick="custom=null;p2pPeriod='${c}';render()">${c}</button>`).join('')}<button class="${custom?'on':''}" onclick="openCal()">${custom?perLabel()+`<span class="xr" role="button" aria-label="Сбросить период" onclick="event.stopPropagation();resetPer()">✕</span>`:'📅 Период'}</button></div>
-  <div class="card" data-t="profit" style="position:relative"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div class="lb">Чистая прибыль · ${perLabel()}</div>${(st(key)||{}).fifo?`<button class="pmc" onclick="togglePM(this)" aria-label="Способ расчёта прибыли">${PMN[PM]} ▾</button>`:''}</div><div class="big">${loading?'<span class="spin"></span>':D.na?'—':sgn(D.profit)+' ₴'}</div><div class="lb">${D.na?'пока не посчитать — см. ниже':(PM==='bd'&&bdx?(D.usdt>=0?'+':'−')+usd2(Math.abs(D.usdt))+' USDT':'≈ '+fmt(D.usdt)+' USDT')+' · '+D.cmp}</div>
+  <div class="card" data-t="profit" style="position:relative"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div class="lb">Чистая прибыль · ${perLabel()}</div>${(st(key)||{}).fifo?`<button class="pmc" onclick="togglePM()" aria-label="Способ расчёта прибыли">${PMN[PM]} ${PMO?'▴':'▾'}</button>`:''}</div><div class="big">${loading?'<span class="spin"></span>':D.na?'—':sgn(D.profit)+' ₴'}</div><div class="lb">${D.na?'пока не посчитать — см. ниже':(PM==='bd'&&bdx?(D.usdt>=0?'+':'−')+usd2(Math.abs(D.usdt))+' USDT':'≈ '+fmt(D.usdt)+' USDT')+' · '+D.cmp}</div>
   <div class="g3"><div><span class="lb">Оборот</span><b>${D.turn}</b></div><div><span class="lb">Ордеров</span><b>${fmt(D.ord)}</b></div><div><span class="lb">Спред</span><b>${D.spr}</b></div></div>
-  <div class="g3" data-t="rates"><div><span class="lb">↓ Купил по</span><b>${D.buy} ₴</b></div><div><span class="lb">↑ Продал по</span><b>${D.sell} ₴</b></div><div></div></div></div>
+  <div class="g3" data-t="rates"><div><span class="lb">↓ Купил по</span><b>${D.buy} ₴</b></div><div><span class="lb">↑ Продал по</span><b>${D.sell} ₴</b></div><div></div></div>${(st(key)||{}).fifo?pmMenu():''}</div>
   ${bdx}${stockCard(key)}
   <div class="card" data-t="bars"><div style="display:flex;justify-content:space-between"><span class="lb">${D.bt}</span><span class="lb">${D.best}</span></div>${bars||`<div class="bars" style="height:auto;min-height:60px;align-items:center;justify-content:center"><span class="lb">${BN.connected?(loading?'Загружаем…':D.na?'Появится после обновления бота':'За этот период продаж нет'):'Здесь появится прибыль, когда подключите Binance'}</span></div>`}</div>
   <div class="sh" data-t="orders"><b>Ордера</b><div class="seg">${['Все','Покупка','Продажа'].map(c=>`<button class="${c===p2pFilter?'on':''}" onclick="p2pFilter='${c}';render()">${c}</button>`).join('')}</div></div>
@@ -1001,7 +998,7 @@ function render(quiet){
   else if (!$('.fabs')) document.body.insertAdjacentHTML('beforeend','<div class="fabs"><button class="fb" onclick="openSheet()">＋</button></div>');
   if (tab==='p2p' && custom && !same){ const c=$('.chips'); if(c) c.scrollLeft=c.scrollWidth }
 }
-function go(k,force){ if(k===tab&&!force&&!(k==='edu'&&EDP)) return; tab=k; EDP=''; hap(); window.scrollTo(0,0); render(); setTimeout(()=>startTour(k),450) }
+function go(k,force){ if(k===tab&&!force&&!(k==='edu'&&EDP)) return; tab=k; EDP=''; PMO=false; hap(); window.scrollTo(0,0); render(); setTimeout(()=>startTour(k),450) }
 $('#dim').onclick = closeSheet;
 function loadMe(){ if(!API){ BN.offline=true; return }
   api('/api/me?tz='+new Date().getTimezoneOffset()).then(async j=>{ BLOCK=null; Object.assign(BN,j,{loaded:true,offline:false}); if(j.profile){ setProf(await migrate(j.profile)); loadTx().catch(()=>{}) } }).catch(e=>{ if(e.status===503||e.status===403&&/закрыт/.test(e.message)) BLOCK={ic:e.status===503?'🛠':'🚫',t:e.message}; else { BN.offline=true; BN.offErr=e.net?'нет сети до сервера':(e.message||'')+(e.status?' (код '+e.status+')':'') } })
