@@ -175,6 +175,13 @@ button{touch-action:manipulation;font:inherit;color:inherit;border:0;background:
 <div id="tour"><div id="tcatch"></div><div id="spot"></div><div id="tip"><p id="ttext"></p><div class="tr2"><small id="tnum"></small><button id="tnext">Далее</button></div></div><div id="intro" style="display:none"></div><div id="hint">Нажмите «Далее», чтобы продолжить</div></div>
 <div id="splash"><svg width="150" height="150" viewBox="0 0 150 150"><circle cx="75" cy="75" r="70" fill="none" stroke="#CCBAAA" stroke-width="2"/><text x="75" y="92" text-anchor="middle" font-family="Georgia,serif" font-size="52" fill="#F9F5E9">N</text><circle cx="118" cy="38" r="6" fill="#F2C6CC" style="stroke-dasharray:none;animation:none"/></svg><h1>Noir P2P</h1><p>ваш P2P под контролем</p></div>
 <script>
+// ---------- сам проверяет, вышла ли новая версия (Telegram любит держать старую). VER меняет ./release.sh ----------
+const VER='1798279321';
+(async()=>{ try{ const v=(await (await fetch('version.txt?t='+Date.now(),{cache:'no-store'})).text()).trim();
+  if(!/^\d+$/.test(v)||v===VER||sessionStorage.getItem('ver')===v) return;
+  await fetch(location.pathname+location.search,{cache:'reload'}); sessionStorage.setItem('ver',v);
+  if(document.getElementById('splash')) location.reload();   // только пока видна заставка; иначе новая версия — при следующем входе
+}catch(e){} })();
 const tg = window.Telegram && Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand();
   try { if (['android','ios'].includes(tg.platform) && tg.requestFullscreen) tg.requestFullscreen(); } catch(e){}
