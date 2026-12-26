@@ -176,7 +176,7 @@ button{touch-action:manipulation;font:inherit;color:inherit;border:0;background:
 <div id="splash"><svg width="150" height="150" viewBox="0 0 150 150"><circle cx="75" cy="75" r="70" fill="none" stroke="#CCBAAA" stroke-width="2"/><text x="75" y="92" text-anchor="middle" font-family="Georgia,serif" font-size="52" fill="#F9F5E9">N</text><circle cx="118" cy="38" r="6" fill="#F2C6CC" style="stroke-dasharray:none;animation:none"/></svg><h1>Noir P2P</h1><p>ваш P2P под контролем</p></div>
 <script>
 // ---------- сам проверяет, вышла ли новая версия (Telegram любит держать старую). VER меняет ./release.sh ----------
-const VER='1798279449';
+const VER='1798279483';
 (async()=>{ try{ const v=(await (await fetch('version.txt?t='+Date.now(),{cache:'no-store'})).text()).trim();
   if(!/^\d+$/.test(v)||v===VER||sessionStorage.getItem('ver')===v) return;
   await fetch(location.pathname+location.search,{cache:'reload'}); sessionStorage.setItem('ver',v);
@@ -673,7 +673,7 @@ function vPro(){
 
 // ---------- вкладка «Обучение» (25.12) ----------
 // open:false — вкладку видит только админ. Пустая цена не показывается. Урок без url — «скоро».
-const EDU={open:false, contact:'Stanshab', coach:'smilskiy', price:{ind:'',grp:'',binance:'',okx:'',bybit:''},
+const EDU={open:false, contact:'smilskiy', price:{ind:'',grp:'',binance:'',okx:'',bybit:''},
   lessons:[['Как устроен P2P','с чего начать уже сейчас',''],['Первый ордер на Binance','аккаунт, проверка, настройки',''],['Спред и комиссии','сколько остаётся на самом деле',''],['Как не попасться мошенникам','фальшивые чеки и чужие карты','']]};
 const EDEX=[['binance','B','Binance'],['okx','O','OKX'],['bybit','Y','Bybit']];
 let EDP='', EDX='binance';
@@ -682,7 +682,7 @@ const edLi = (m,t,c) => `<div class="edl"><b style="color:${c}">${m}</b><span>${
 const edNav = (p,ic,t,s,tag) => `<button class="card lt edn" onclick="edGo('${p}')"><span class="ie">${ic}</span><span class="edt"><b>${t}</b><span class="lb">${s}</span></span>${tag?`<span class="ch pk">${tag}</span>`:''}<span class="ir">›</span></button>`;
 const edTop = () => `<div class="top"><button class="exit" onclick="edGo('')">‹ Обучение</button><div></div></div>`;
 function edGo(p){ hap(); EDP=p; window.scrollTo(0,0); render() }
-function edAsk(t,who){ hap(); openLink('https://t.me/'+(who||EDU.contact)+'?text='+encodeURIComponent(t)) }
+function edAsk(t){ hap(); openLink('https://t.me/'+EDU.contact+'?text='+encodeURIComponent(t)) }
 function edPlay(i){ hap(); const u=EDU.lessons[i][2]; if(!u){ toast('Видео скоро появится'); return } if(/^https:\/\/t\.me\//.test(u)) openLink(u); else if(tg&&tg.openLink) tg.openLink(u); else window.open(u) }
 function edPick(k){ hap(); EDX=k; render(true) }
 function edMer(){ edAsk('Здравствуйте! Хочу получить статус мерчанта на '+EDEX.find(x=>x[0]===EDX)[2]+'.') }
@@ -691,12 +691,12 @@ function vEdu(){
   <div class="card" style="border:2px solid var(--P)"><div class="edh"><span style="font-size:20px">Личный куратор</span><span class="ch pk">⭐ Рекомендуем</span></div>
   <div class="edp">Куратор работает только с вами: ведёт с первого ордера и подстраивается под ваш темп и бюджет.</div>
   ${edLi('✓','<b>На связи практически 24/7</b>, вопрос не ждёт до завтра','var(--P)')}${edLi('✓','Разбирает именно ваши сделки и ошибки','var(--P)')}${edLi('✓','Программа и график под вас','var(--P)')}${edLi('✓','Всё внимание вам, никого не нужно ждать','var(--P)')}
-  ${edPr('ind')?`<div class="big" style="margin-top:14px">${edPr('ind')}</div>`:''}<button class="pbtn" style="margin-top:16px" onclick="edAsk('Здравствуйте! Хочу индивидуальное обучение P2P с личным куратором.',EDU.coach)">Связаться с Дмитрием</button></div>`;
+  ${edPr('ind')?`<div class="big" style="margin-top:14px">${edPr('ind')}</div>`:''}<button class="pbtn" style="margin-top:16px" onclick="edAsk('Здравствуйте! Хочу индивидуальное обучение P2P с личным куратором.')">Связаться с Дмитрием</button></div>`;
   if(EDP==='grp') return `${edTop()}<h1 class="ttl">В группе</h1>
   <div class="card" style="border:2px solid var(--P)"><div class="edh"><span style="font-size:20px">Общий куратор</span><span class="ch pk">👥 5–10 человек</span></div>
   <div class="edp">Учитесь вместе с такими же участниками, занятия ведёт один куратор на всю группу.</div>
   ${edLi('✓','<b>Дешевле</b> индивидуального обучения','var(--P)')}${edLi('✓','Учитесь и на вопросах других','var(--P)')}${edLi('✓','Небольшая группа, в толпе не потеряетесь','var(--P)')}${edLi('−','Куратор один на всех, поэтому ответа иногда ждать дольше','var(--B)')}
-  ${edPr('grp')?`<div class="big" style="margin-top:14px">${edPr('grp')}</div>`:''}<button class="pbtn" style="margin-top:16px" onclick="edAsk('Здравствуйте! Хочу записаться в группу по P2P.',EDU.coach)">Связаться с Дмитрием</button></div>`;
+  ${edPr('grp')?`<div class="big" style="margin-top:14px">${edPr('grp')}</div>`:''}<button class="pbtn" style="margin-top:16px" onclick="edAsk('Здравствуйте! Хочу записаться в группу по P2P.')">Связаться с Дмитрием</button></div>`;
   if(EDP==='free'){ const L=EDU.lessons; return `${edTop()}<h1 class="ttl">P2P с нуля</h1><div class="lb" style="color:#8a7f72;font-size:14px">Бесплатные видеоуроки для старта</div>
   <button class="card edv" onclick="edPlay(0)"><span class="edc"><i>▶</i></span><span class="edb"><span class="lb">Урок 1${L[0][2]?'':' · скоро'}</span><b>${L[0][0]}</b></span></button>
   <div class="gt">Все уроки</div><div class="grp">${L.slice(1).map((l,i)=>`<button class="it" onclick="edPlay(${i+1})"><span class="ie">${l[2]?'▶️':'⏳'}</span><span><b>${i+2}. ${l[0]}</b><small>${l[1]}</small></span><span class="ir"${l[2]?'':' style="font-size:12px"'}>${l[2]?'›':'скоро'}</span></button>`).join('')}</div>
