@@ -176,7 +176,7 @@ button{touch-action:manipulation;font:inherit;color:inherit;border:0;background:
 <div id="splash"><svg width="150" height="150" viewBox="0 0 150 150"><circle cx="75" cy="75" r="70" fill="none" stroke="#CCBAAA" stroke-width="2"/><text x="75" y="92" text-anchor="middle" font-family="Georgia,serif" font-size="52" fill="#F9F5E9">N</text><circle cx="118" cy="38" r="6" fill="#F2C6CC" style="stroke-dasharray:none;animation:none"/></svg><h1>Noir P2P</h1><p>ваш P2P под контролем</p></div>
 <script>
 // ---------- сам проверяет, вышла ли новая версия (Telegram любит держать старую). VER меняет ./release.sh ----------
-const VER='1798279483';
+const VER='1798279676';
 (async()=>{ try{ const v=(await (await fetch('version.txt?t='+Date.now(),{cache:'no-store'})).text()).trim();
   if(!/^\d+$/.test(v)||v===VER||sessionStorage.getItem('ver')===v) return;
   await fetch(location.pathname+location.search,{cache:'reload'}); sessionStorage.setItem('ver',v);
@@ -705,6 +705,7 @@ function vEdu(){
   <div class="card"><div class="edh"><span style="font-size:18px">Поможем стать мерчантом</span></div><div class="edp">На вашем аккаунте и по вашим документам. Мерчанту доступны значок проверенного продавца и больше возможностей для объявлений.</div></div>
   <div class="gt">Выберите биржу</div>${EDEX.map(([k,l,n])=>`<button class="card lt edn edx${EDX===k?' on':''}" onclick="edPick('${k}')"><span class="ie">${l}</span><span class="edt"><b>${n}</b></span><b>${edPr(k)}</b><span class="edr">${EDX===k?'✓':''}</span></button>`).join('')}
   <div class="gt">Как это проходит</div><div class="card lt" style="margin-top:0;font-size:14px;line-height:1.8">1. Проверяем, подходит ли ваш аккаунт<br>2. Готовим всё, что просит биржа<br>3. Вы подаёте заявку, мы сопровождаем</div>
+  <div class="card" style="background:#fbe9e5;color:var(--G);border:1.5px solid #D9482F;margin-top:10px;padding:13px 14px;display:flex;gap:12px;align-items:center"><span style="width:30px;height:30px;border-radius:50%;background:#D9302A;color:#fff;font-weight:800;font-size:19px;display:flex;align-items:center;justify-content:center;flex:none">!</span><span style="font-size:14px;line-height:1.4"><b>Важно: мы не заходим на ваш аккаунт.</b> Никому не сообщайте пароль и коды из SMS, даже если просят от нашего имени.</span></div>
   <div style="font-size:12px;color:#8a7f72;margin:10px 6px 0">Решение о статусе принимает биржа.</div>
   <button class="pbtn" onclick="edMer()">Оставить заявку · ${EDEX.find(x=>x[0]===EDX)[2]}</button>`;
   return `${topBar()}<h1 class="ttl">Обучение</h1>
