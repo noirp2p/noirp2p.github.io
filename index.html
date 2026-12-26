@@ -121,7 +121,7 @@ button{touch-action:manipulation;font:inherit;color:inherit;border:0;background:
 .edl{display:flex;gap:10px;font-size:14px;line-height:1.35;margin-top:9px}.edl>b{width:14px;flex:none;text-align:center}
 .edn{display:flex;width:100%;text-align:left;gap:12px;align-items:center;padding:14px 16px}.edn .ie{width:44px;height:44px;border-radius:14px;font-size:21px}.edt{flex:1;min-width:0}.edt b{font-size:16px}.edt .lb{display:block;margin-top:3px;line-height:1.35}.edn .ch,.edn>b{white-space:nowrap}
 .edx{margin-top:8px;padding:10px 14px}.edx .ie{font-weight:800;font-size:18px;color:var(--P)}.edx.on{box-shadow:0 0 0 2px var(--P)}.edr{width:24px;height:24px;border-radius:50%;border:2px solid #ddd3c2;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;flex:none}.on .edr{background:var(--P);border-color:var(--P)}
-.edg{display:flex;gap:10px;margin-top:12px}.edg button{flex:1;text-align:left;background:#454545;border:1.5px solid transparent;border-radius:16px;padding:12px;color:var(--C)}.edg .on{border-color:var(--P)}.edg b{font-size:14px;display:block}.edg .lb{display:block;margin-top:3px}.edg .pr{margin-top:8px}.edg .on .pr{color:var(--P)}
+.edg{display:flex;gap:10px;margin-top:12px}.edg button{flex:1;text-align:left;background:#454545;border:1.5px solid var(--P);border-radius:16px;padding:12px;color:var(--C)}.edg button:active{background:#555}.edg b{font-size:14px;display:flex;justify-content:space-between}.edg i{font-style:normal;color:var(--P)}.edg .lb{display:block;margin-top:3px}.edg .pr{margin-top:8px}.edg .pr{color:var(--P)}
 .edv{display:block;width:100%;text-align:left;padding:0;overflow:hidden}.edc{height:170px;background:linear-gradient(135deg,#4a4444,#2b2b2b);display:flex;align-items:center;justify-content:center}.edc i{font-style:normal;width:62px;height:62px;border-radius:50%;background:var(--P);color:var(--G);display:flex;align-items:center;justify-content:center;font-size:24px;padding-left:5px}.edb{display:block;padding:14px 16px}.edb b{display:block;font-size:17px;margin-top:2px}
 .sw{width:46px;height:28px;border-radius:14px;background:#d8cfc0;position:relative;flex:none;margin-left:auto;transition:background .2s}.sw i{position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:left .2s}.sw.on{background:var(--P)}.sw.on i{left:21px}
 .del{display:block;margin:16px auto 0;color:var(--T);font-weight:700;font-size:14px}
@@ -674,7 +674,7 @@ const edPr = (k,pre='') => EDU.price[k]?pre+EDU.price[k]:'';
 const edLi = (m,t,c) => `<div class="edl"><b style="color:${c}">${m}</b><span>${t}</span></div>`;
 const edNav = (p,ic,t,s,tag) => `<button class="card lt edn" onclick="edGo('${p}')"><span class="ie">${ic}</span><span class="edt"><b>${t}</b><span class="lb">${s}</span></span>${tag?`<span class="ch pk">${tag}</span>`:''}<span class="ir">›</span></button>`;
 const edTop = () => `<div class="top"><button class="exit" onclick="edGo('')">‹ Обучение</button><div></div></div>`;
-function edGo(p){ hap(); EDP=p; window.scrollTo(0,0); render() }
+function edGo(p,to){ hap(); EDP=p; window.scrollTo(0,0); render(); const e=to&&document.getElementById(to); if(e) e.scrollIntoView({block:'end'}) }
 function edAsk(t){ hap(); openLink('https://t.me/'+EDU.contact+'?text='+encodeURIComponent(t)) }
 function edPlay(i){ hap(); const u=EDU.lessons[i][2]; if(!u){ toast('Видео скоро появится'); return } if(/^https:\/\/t\.me\//.test(u)) openLink(u); else if(tg&&tg.openLink) tg.openLink(u); else window.open(u) }
 function edPick(k){ hap(); EDX=k; render(true) }
@@ -685,7 +685,7 @@ function vEdu(){
   <div class="edp">Личный куратор работает только с вами: ведёт с первого ордера и подстраивается под ваш темп и бюджет.</div>
   ${edLi('✓','<b>На связи практически 24/7</b>, вопрос не ждёт до завтра','var(--P)')}${edLi('✓','Разбирает именно ваши сделки и ошибки','var(--P)')}${edLi('✓','Программа и график под вас','var(--P)')}${edLi('✓','Всё внимание вам, никого не нужно ждать','var(--P)')}
   <button class="pbtn" onclick="edAsk('Здравствуйте! Хочу индивидуальное обучение P2P с личным куратором.')">Хочу личного куратора${edPr('ind',' · ')}</button></div>
-  <div class="card lt"><div class="edh"><span style="font-size:19px">В группе</span><span class="ch" style="background:#efe8da">👥 5–10 человек</span></div>
+  <div class="card lt" id="edGrp" style="scroll-margin-bottom:calc(96px + var(--sbot))"><div class="edh"><span style="font-size:19px">В группе</span><span class="ch" style="background:#efe8da">👥 5–10 человек</span></div>
   <div class="edp">Групповые занятия с одним куратором на всех.</div>
   ${edLi('+','Дешевле индивидуального','var(--G)')}${edLi('+','Учитесь и на вопросах других','var(--G)')}${edLi('−','Куратор один на всю группу, поэтому ответа иногда ждать дольше','#B5533F')}
   <button class="gbtn" style="margin-top:14px" onclick="edAsk('Здравствуйте! Хочу записаться в группу по P2P.')">Записаться в группу${edPr('grp',' · ')}</button></div>`;
@@ -702,7 +702,7 @@ function vEdu(){
   return `${topBar()}<h1 class="ttl">Обучение</h1>
   <div class="card"><div style="display:flex;gap:14px;align-items:center"><div class="av" style="width:56px;height:56px;font-size:24px">Д</div><div><div class="lb">Главный курс</div><div style="font-size:21px;font-weight:800;margin-top:2px">P2P с Дмитрием</div></div></div>
   <div class="edp" style="margin-top:12px">Живое обучение с куратором: один на один или в небольшой группе.</div>
-  <div class="edg"><button class="on" onclick="edGo('plans')"><b>Индивидуально</b><span class="lb">личный куратор</span>${edPr('ind')?`<b class="pr">${edPr('ind')}</b>`:''}</button><button onclick="edGo('plans')"><b>В группе</b><span class="lb">5–10 человек</span>${edPr('grp')?`<b class="pr">${edPr('grp')}</b>`:''}</button></div>
+  <div class="edg"><button onclick="edGo('plans')"><b>Индивидуально<i>›</i></b><span class="lb">личный куратор</span>${edPr('ind')?`<b class="pr">${edPr('ind')}</b>`:''}</button><button onclick="edGo('plans','edGrp')"><b>В группе<i>›</i></b><span class="lb">5–10 человек</span>${edPr('grp')?`<b class="pr">${edPr('grp')}</b>`:''}</button></div>
   <button class="pbtn" onclick="edGo('plans')">Выбрать формат</button></div>
   ${edNav('free','🎬','P2P с нуля','Видеоуроки: как стартовать уже сейчас','бесплатно')}
   ${edNav('mer','🏅','Статус мерчанта','Поможем получить на Binance, OKX и Bybit','')}`;
