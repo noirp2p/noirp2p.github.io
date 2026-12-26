@@ -176,7 +176,7 @@ button{touch-action:manipulation;font:inherit;color:inherit;border:0;background:
 <div id="splash"><svg width="150" height="150" viewBox="0 0 150 150"><circle cx="75" cy="75" r="70" fill="none" stroke="#CCBAAA" stroke-width="2"/><text x="75" y="92" text-anchor="middle" font-family="Georgia,serif" font-size="52" fill="#F9F5E9">N</text><circle cx="118" cy="38" r="6" fill="#F2C6CC" style="stroke-dasharray:none;animation:none"/></svg><h1>Noir P2P</h1><p>ваш P2P под контролем</p></div>
 <script>
 // ---------- сам проверяет, вышла ли новая версия (Telegram любит держать старую). VER меняет ./release.sh ----------
-const VER='1798279920';
+const VER='1798280089';
 (async()=>{ try{ const v=(await (await fetch('version.txt?t='+Date.now(),{cache:'no-store'})).text()).trim();
   if(!/^\d+$/.test(v)||v===VER||sessionStorage.getItem('ver')===v) return;
   await fetch(location.pathname+location.search,{cache:'reload'}); sessionStorage.setItem('ver',v);
@@ -672,8 +672,8 @@ function vPro(){
 }
 
 // ---------- вкладка «Обучение» (25.12) ----------
-// open:false — вкладку видит только админ. Пустая цена не показывается. Урок без url — «скоро».
-const EDU={open:false, contact:'smilskiy', price:{ind:'',grp:'',binance:'',okx:'',bybit:''},
+// open:false — вкладку видит только админ (сейчас открыта всем, 26.12). Пустая цена не показывается. Урок без url — «скоро».
+const EDU={open:true, contact:'smilskiy', price:{ind:'',grp:'',binance:'',okx:'',bybit:''},
   lessons:[['Как устроен P2P','с чего начать уже сейчас',''],['Первый ордер на Binance','аккаунт, проверка, настройки',''],['Спред и комиссии','сколько остаётся на самом деле',''],['Как не попасться мошенникам','фальшивые чеки и чужие карты','']]};
 const EDEX=[['binance','B','Binance'],['okx','O','OKX'],['bybit','Y','Bybit']];
 let EDP='', EDX='binance';
